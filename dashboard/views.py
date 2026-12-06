@@ -5,17 +5,19 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, F, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 
 from website.cart import merge_on_login
 from website.models import (
-    PRODUCT_DETAILS_TEMPLATE, Category, Combo, FoodProduct, GalleryImage,
+    PRODUCT_DETAILS_TEMPLATE, Batch, Category, Combo, FoodProduct, GalleryImage,
     HomeBanner, Order, Payment, ProcessStage, ProductVariant, SubCategory,
 )
-from website.utils import restore_stock
+from website.utils import restore_stock, send_order_confirmation
 
 LOGIN_URL = 'dashboard:login'
 
@@ -54,6 +56,13 @@ def _to_int(raw, default=0):
         return max(0, int(str(raw).strip()))
     except (TypeError, ValueError):
         return default
+
+
+def _to_date(raw):
+    try:
+        return parse_date((raw or '').strip())
+    except ValueError:  # well-formed but impossible, e.g. 2026-02-30
+        return None
 
 
 # ============= AUTHENTICATION =============
@@ -120,23 +129,67 @@ def logout_view(request):
 
 @login_required(login_url=LOGIN_URL)
 def dashboard_home(request):
-    """Dashboard home: catalog counts plus anything that needs attention."""
+    """Dashboard home: order figures for a date range (today by default for the
+    banner, all time below it), catalog counts and anything needing attention."""
+    Batch.close_expired()
     open_statuses = [s for s in Order.STATUS_FLOW if s != Order.STATUS_DELIVERED]
+    today = timezone.localdate()
+
+    date_from = _to_date(request.GET.get('from'))
+    date_to = _to_date(request.GET.get('to'))
+    filtered = bool(date_from or date_to)
+
+    def in_range(queryset, field, start=date_from, end=date_to):
+        if start:
+            queryset = queryset.filter(**{f'{field}__date__gte': start})
+        if end:
+            queryset = queryset.filter(**{f'{field}__date__lte': end})
+        return queryset
+
+    # A range narrows every order figure; without one the banner shows today
+    orders = in_range(Order.objects.all(), 'placed_at')
     paid = Order.objects.filter(payment_status=Order.PAY_PAID).exclude(
         status=Order.STATUS_CANCELLED)
+    paid_in_period = in_range(paid, 'paid_at') if filtered else paid
+    banner_start, banner_end = (date_from, date_to) if filtered else (today, today)
+
+    # Orders per fulfilment stage, for the pipeline bar
+    # order_by() drops Order's default ordering, which would split the groups
+    by_status = dict(orders.order_by().values_list('status').annotate(n=Count('id')))
+    labels = dict(Order.STATUS_CHOICES)
+    pipeline = [{'status': s, 'label': labels[s], 'icon': Order.STATUS_ICONS[s],
+                 'count': by_status.get(s, 0)} for s in Order.STATUS_FLOW]
+    pipeline_total = sum(step['count'] for step in pipeline) or 1
+    for step in pipeline:
+        step['percent'] = round(step['count'] * 100 / pipeline_total, 1)
 
     context = {
+        'filtered': filtered,
+        'date_from': date_from,
+        'date_to': date_to,
+        'banner_orders': in_range(Order.objects.all(), 'placed_at', banner_start, banner_end).count(),
+        'banner_payment': in_range(paid, 'paid_at', banner_start, banner_end)
+                          .aggregate(total=Sum('total'))['total'] or 0,
+        'banner_batches': in_range(Batch.objects.all(), 'created_at', banner_start, banner_end).count(),
+        'banner_from': banner_start,
+        'banner_to': banner_end,
+        'pipeline': pipeline,
+        'cancelled_count': by_status.get(Order.STATUS_CANCELLED, 0),
+        'open_batches': Batch.objects.filter(status=Batch.STATUS_OPEN).count(),
         'products_count': FoodProduct.objects.count(),
         'categories_count': Category.objects.count(),
         'variants_count': ProductVariant.objects.count(),
         'stages_count': ProcessStage.objects.count(),
         'combos_count': Combo.objects.count(),
         'gallery_count': GalleryImage.objects.count(),
-        'orders_count': Order.objects.count(),
-        'open_orders': Order.objects.filter(status__in=open_statuses).count(),
-        'awaiting_payment': Order.objects.filter(payment_status=Order.PAY_AWAITING).count(),
-        'revenue': paid.aggregate(total=Sum('total'))['total'] or 0,
-        'recent_orders': Order.objects.all()[:8],
+        'orders_count': orders.count(),
+        'open_orders': orders.filter(status__in=open_statuses).count(),
+        'awaiting_payment': orders.filter(payment_status=Order.PAY_AWAITING).count(),
+        'revenue': paid_in_period.aggregate(total=Sum('total'))['total'] or 0,
+        'recent_orders': orders.select_related('batch')[:8],
+        # Carried onto the order links so they open the same date range
+        'range_query': '&'.join(f'{k}={v:%Y-%m-%d}' for k, v in
+                                (('from', date_from), ('to', date_to)) if v),
         'low_stock': ProductVariant.objects.filter(
             is_active=True, product__stock_managed=True, stock__lte=5,
         ).select_related('product')[:10],
@@ -154,10 +207,19 @@ def profile_view(request):
 
 # ============= CATEGORY MANAGEMENT =============
 
+# Category, subcategory and product forms open as a pop-up over their list, so
+# the add/edit views render the list page with the form already open.
+
+def _categories_context():
+    return {'categories': Category.objects.annotate(product_total=Count('products'))}
+
+
 @login_required(login_url=LOGIN_URL)
 def categories_list(request):
-    categories = Category.objects.annotate(product_total=Count('products'))
-    return render(request, 'dashboard/categories_list.html', {'categories': categories})
+    # A blank form context too, so the pop-up opens straight from the list
+    form_context, _ = _save_category(request)
+    return render(request, 'dashboard/categories_list.html',
+                  {**_categories_context(), **form_context})
 
 
 def _save_category(request, category=None):
@@ -204,14 +266,16 @@ def _save_category(request, category=None):
 @login_required(login_url=LOGIN_URL)
 def category_add(request):
     context, response = _save_category(request)
-    return response or render(request, 'dashboard/category_form.html', context)
+    return response or render(request, 'dashboard/categories_list.html',
+                              {**_categories_context(), **context, 'modal_open': True})
 
 
 @login_required(login_url=LOGIN_URL)
 def category_edit(request, pk):
     category = get_object_or_404(Category, pk=pk)
     context, response = _save_category(request, category)
-    return response or render(request, 'dashboard/category_form.html', context)
+    return response or render(request, 'dashboard/categories_list.html',
+                              {**_categories_context(), **context, 'modal_open': True})
 
 
 @login_required(login_url=LOGIN_URL)
@@ -238,8 +302,7 @@ def category_delete(request, pk):
 
 # ============= SUBCATEGORY MANAGEMENT =============
 
-@login_required(login_url=LOGIN_URL)
-def subcategories_list(request):
+def _subcategories_context(request):
     subcategories = (
         SubCategory.objects.select_related('category')
         .annotate(product_total=Count('products'))
@@ -250,11 +313,18 @@ def subcategories_list(request):
     if category_slug:
         subcategories = subcategories.filter(category__slug=category_slug)
 
-    return render(request, 'dashboard/subcategories_list.html', {
+    return {
         'subcategories': subcategories,
         'categories': Category.objects.all(),
         'selected_category': category_slug or '',
-    })
+    }
+
+
+@login_required(login_url=LOGIN_URL)
+def subcategories_list(request):
+    form_context, _ = _save_subcategory(request)
+    return render(request, 'dashboard/subcategories_list.html',
+                  {**_subcategories_context(request), **form_context})
 
 
 def _save_subcategory(request, subcategory=None):
@@ -312,21 +382,23 @@ def _save_subcategory(request, subcategory=None):
         'data': data,
         'errors': errors,
         'subcategory': subcategory,
-        'categories': Category.objects.filter(is_active=True),
+        'form_categories': Category.objects.filter(is_active=True),
     }, None
 
 
 @login_required(login_url=LOGIN_URL)
 def subcategory_add(request):
     context, response = _save_subcategory(request)
-    return response or render(request, 'dashboard/subcategory_form.html', context)
+    return response or render(request, 'dashboard/subcategories_list.html',
+                              {**_subcategories_context(request), **context, 'modal_open': True})
 
 
 @login_required(login_url=LOGIN_URL)
 def subcategory_edit(request, pk):
     subcategory = get_object_or_404(SubCategory, pk=pk)
     context, response = _save_subcategory(request, subcategory)
-    return response or render(request, 'dashboard/subcategory_form.html', context)
+    return response or render(request, 'dashboard/subcategories_list.html',
+                              {**_subcategories_context(request), **context, 'modal_open': True})
 
 
 @login_required(login_url=LOGIN_URL)
@@ -350,8 +422,7 @@ def subcategory_delete(request, pk):
 
 # ============= PRODUCT MANAGEMENT =============
 
-@login_required(login_url=LOGIN_URL)
-def products_list(request):
+def _products_context(request):
     products = (
         FoodProduct.objects.select_related('category', 'subcategory')
         .prefetch_related('variants')
@@ -370,14 +441,21 @@ def products_list(request):
     if query:
         products = products.filter(Q(name__icontains=query) | Q(slug__icontains=query))
 
-    return render(request, 'dashboard/products_list.html', {
+    return {
         'products': products,
         'categories': Category.objects.all(),
         'subcategories': SubCategory.objects.select_related('category'),
         'selected_category': category_slug or '',
         'selected_subcategory': subcategory_pk or '',
         'query': query,
-    })
+    }
+
+
+@login_required(login_url=LOGIN_URL)
+def products_list(request):
+    form_context, _ = _save_product(request)
+    return render(request, 'dashboard/products_list.html',
+                  {**_products_context(request), **form_context})
 
 
 def _read_variant_rows(post):
@@ -608,10 +686,10 @@ def _save_product(request, product=None):
         'data': data,
         'errors': errors,
         'product': product,
-        'categories': Category.objects.filter(is_active=True),
+        'form_categories': Category.objects.filter(is_active=True),
         # Every subcategory is rendered once; the browser hides the ones that
         # do not belong to the selected category
-        'subcategories': SubCategory.objects.filter(is_active=True).select_related('category'),
+        'form_subcategories': SubCategory.objects.filter(is_active=True).select_related('category'),
         'unit_choices': ProductVariant.UNIT_CHOICES,
         'variant_rows': variant_rows,
         'details_template': json.dumps(PRODUCT_DETAILS_TEMPLATE, indent=2, ensure_ascii=False),
@@ -622,14 +700,16 @@ def _save_product(request, product=None):
 @login_required(login_url=LOGIN_URL)
 def product_add(request):
     context, response = _save_product(request)
-    return response or render(request, 'dashboard/product_form.html', context)
+    return response or render(request, 'dashboard/products_list.html',
+                              {**_products_context(request), **context, 'modal_open': True})
 
 
 @login_required(login_url=LOGIN_URL)
 def product_edit(request, pk):
     product = get_object_or_404(FoodProduct, pk=pk)
     context, response = _save_product(request, product)
-    return response or render(request, 'dashboard/product_form.html', context)
+    return response or render(request, 'dashboard/products_list.html',
+                              {**_products_context(request), **context, 'modal_open': True})
 
 
 @login_required(login_url=LOGIN_URL)
@@ -695,8 +775,7 @@ def banners_list(request):
         return redirect('dashboard:banners_list')
 
     return render(request, 'dashboard/banners_list.html', {
-        'photos': banners.filter(media_type=HomeBanner.TYPE_IMAGE),
-        'videos': banners.filter(media_type=HomeBanner.TYPE_VIDEO),
+        'banners': banners,
         'live_count': banners.filter(is_active=True).count(),
     })
 
@@ -806,13 +885,17 @@ def banner_delete(request, pk):
 
 # ============= PROCESS STAGE MANAGEMENT =============
 
+def _stages_context():
+    # Global journey first, then each category's own journey, each in step order
+    return {'stages': ProcessStage.objects.select_related('category').order_by(
+        F('category__name').asc(nulls_first=True), 'display_order', 'id')}
+
+
 @login_required(login_url=LOGIN_URL)
 def stages_list(request):
-    stages = ProcessStage.objects.select_related('category')
-    return render(request, 'dashboard/stages_list.html', {
-        'global_stages': stages.filter(category__isnull=True),
-        'category_stages': stages.filter(category__isnull=False),
-    })
+    # Add and edit happen in a pop-up on this page, like gallery and combos
+    form_context, _ = _save_stage(request)
+    return render(request, 'dashboard/stages_list.html', {**_stages_context(), **form_context})
 
 
 def _save_stage(request, stage=None):
@@ -863,7 +946,7 @@ def _save_stage(request, stage=None):
                 target.image = request.FILES['image']
             target.save()
 
-            messages.success(request, f'Process stage "{target.title}" saved.')
+            messages.success(request, f'Stage "{target.title}" {"updated" if stage else "added"}.')
             return None, redirect('dashboard:stages_list')
 
         messages.error(request, 'Please fix the errors below.')
@@ -880,14 +963,16 @@ def _save_stage(request, stage=None):
 @login_required(login_url=LOGIN_URL)
 def stage_add(request):
     context, response = _save_stage(request)
-    return response or render(request, 'dashboard/stage_form.html', context)
+    return response or render(request, 'dashboard/stages_list.html',
+                              {**_stages_context(), **context, 'modal_open': True})
 
 
 @login_required(login_url=LOGIN_URL)
 def stage_edit(request, pk):
     stage = get_object_or_404(ProcessStage, pk=pk)
     context, response = _save_stage(request, stage)
-    return response or render(request, 'dashboard/stage_form.html', context)
+    return response or render(request, 'dashboard/stages_list.html',
+                              {**_stages_context(), **context, 'modal_open': True})
 
 
 @login_required(login_url=LOGIN_URL)
@@ -904,11 +989,13 @@ def stage_delete(request, pk):
 
 @login_required(login_url=LOGIN_URL)
 def orders_list(request):
-    orders = Order.objects.prefetch_related('items')
+    Batch.close_expired()
+    orders = Order.objects.select_related('batch').prefetch_related('items')
+    closed = [Order.STATUS_DELIVERED, Order.STATUS_CANCELLED]
 
     status = request.GET.get('status') or ''
     if status == 'open':
-        orders = orders.exclude(status__in=[Order.STATUS_DELIVERED, Order.STATUS_CANCELLED])
+        orders = orders.exclude(status__in=closed)
     elif status:
         orders = orders.filter(status=status)
 
@@ -916,23 +1003,54 @@ def orders_list(request):
     if payment:
         orders = orders.filter(payment_status=payment)
 
+    # Orders holding at least one line of this product, any pack size
+    product = _to_int(request.GET.get('product'))
+    if product:
+        orders = orders.filter(items__product_id=product).distinct()
+
+    date_from = _to_date(request.GET.get('from'))
+    date_to = _to_date(request.GET.get('to'))
+    if date_from:
+        orders = orders.filter(placed_at__date__gte=date_from)
+    if date_to:
+        orders = orders.filter(placed_at__date__lte=date_to)
+
     query = (request.GET.get('q') or '').strip()
     if query:
         orders = orders.filter(
             Q(order_number__icontains=query)
+            | Q(batch_order_id__icontains=query)
             | Q(full_name__icontains=query)
             | Q(phone__icontains=query)
             | Q(pincode__icontains=query)
             | Q(tracking_number__icontains=query)
         )
 
+    page = Paginator(orders, 25).get_page(request.GET.get('page'))
+    # Keep every filter when moving between pages
+    params = request.GET.copy()
+    params.pop('page', None)
+
     return render(request, 'dashboard/orders_list.html', {
-        'orders': orders,
+        'orders': page,
+        'page': page,
+        'filter_query': params.urlencode(),
+        'stats': Order.objects.aggregate(
+            total=Count('id'),
+            open=Count('id', filter=~Q(status__in=closed)),
+            verify=Count('id', filter=Q(payment_status=Order.PAY_AWAITING)),
+            delivered=Count('id', filter=Q(status=Order.STATUS_DELIVERED)),
+        ),
+        'products': FoodProduct.objects.select_related('category').order_by('category__name', 'name'),
         'status_choices': Order.STATUS_CHOICES,
         'payment_choices': Order.PAYMENT_STATUS_CHOICES,
         'selected_status': status,
         'selected_payment': payment,
+        'selected_product': product,
+        'date_from': date_from,
+        'date_to': date_to,
         'query': query,
+        'is_filtered': any([status, payment, product, date_from, date_to, query]),
     })
 
 
@@ -963,6 +1081,8 @@ def order_detail(request, order_number):
                 status, note=note, location=_text(request.POST, 'location')[:120],
                 user=request.user,
             )
+            if order.batch:
+                order.batch.sync_stage(user=request.user)
             messages.success(request, f'Order moved to "{order.get_status_display()}".')
 
         elif action == 'shipment':
@@ -981,30 +1101,42 @@ def order_detail(request, order_number):
                 messages.error(request, 'Unknown payment status.')
                 return redirect('dashboard:order_detail', order_number=order.order_number)
 
+            was_paid = order.is_paid
+            was_failed = order.payment_status == Order.PAY_FAILED
             order.payment_status = status
             order.payment_reference = _text(request.POST, 'payment_reference')[:80]
             if status == Order.PAY_PAID and not order.paid_at:
                 order.paid_at = timezone.now()
             order.save()
+            if status == Order.PAY_PAID and not was_paid:
+                send_order_confirmation(order, payment_update=True)
+            elif status == Order.PAY_FAILED and not was_failed:
+                send_order_confirmation(order, payment_update=True)
             messages.success(request, 'Payment status updated.')
 
         elif action == 'verify_payment':
             record = get_object_or_404(Payment, pk=request.POST.get('payment_id'), order=order)
+            was_paid = order.is_paid
             # mark_paid() writes through its own Order instance, so re-read ours
             # before log_event() saves and overwrites the new payment status
             record.mark_paid(user=request.user)
             order.refresh_from_db()
             order.log_event(
                 order.status, note=f'Payment {record.reference} verified.', user=request.user)
+            if not was_paid:
+                send_order_confirmation(order, payment_update=True)
             messages.success(request, f'Payment {record.reference} verified.')
 
         elif action == 'reject_payment':
             record = get_object_or_404(Payment, pk=request.POST.get('payment_id'), order=order)
+            was_failed = order.payment_status == Order.PAY_FAILED
             record.status = Payment.STATUS_REJECTED
             record.note = _text(request.POST, 'note', 'Could not verify this transaction')[:250]
             record.save()
             order.payment_status = Order.PAY_FAILED
             order.save(update_fields=['payment_status'])
+            if not was_failed:
+                send_order_confirmation(order, payment_update=True)
             messages.warning(request, 'Payment marked as rejected.')
 
         return redirect('dashboard:order_detail', order_number=order.order_number)
@@ -1024,12 +1156,190 @@ def order_invoice(request, order_number):
     return render(request, 'dashboard/order_invoice.html', {'order': order})
 
 
+# ============= BATCHES =============
+# Paid orders fill the open auto batch on their own (see Batch.add_paid_order);
+# these screens list batches, show what to pack, and build manual batches.
+
+def _unbatched_orders():
+    """Paid orders that no batch has picked up yet."""
+    return (Order.objects.filter(payment_status=Order.PAY_PAID, batch__isnull=True)
+            .exclude(status=Order.STATUS_CANCELLED)
+            .prefetch_related('items'))
+
+
+BATCH_TABS = {
+    'open': Q(status=Batch.STATUS_OPEN),
+    'closed': Q(status=Batch.STATUS_CLOSED) & ~Q(stage=Order.STATUS_DELIVERED),
+    'completed': Q(stage=Order.STATUS_DELIVERED),
+}
+
+
+@login_required(login_url=LOGIN_URL)
+def batches_list(request):
+    """Batch cards, filtered by a date range and by open / closed / completed."""
+    Batch.close_expired()
+    batches = Batch.objects.all()
+
+    date_from = _to_date(request.GET.get('from'))
+    date_to = _to_date(request.GET.get('to'))
+    if date_from:
+        batches = batches.filter(created_at__date__gte=date_from)
+    if date_to:
+        batches = batches.filter(created_at__date__lte=date_to)
+
+    counts = batches.aggregate(
+        all=Count('id'), **{tab: Count('id', filter=q) for tab, q in BATCH_TABS.items()})
+
+    tab = request.GET.get('tab') or ''
+    if tab in BATCH_TABS:
+        batches = batches.filter(BATCH_TABS[tab])
+
+    batches = batches.select_related('created_by').annotate(
+        order_count=Count('orders', distinct=True),
+        unit_count=Sum('orders__items__quantity'),
+    )
+
+    return render(request, 'dashboard/batches_list.html', {
+        'batches': batches,
+        'counts': counts,
+        'selected_tab': tab,
+        'date_from': date_from,
+        'date_to': date_to,
+        # Tabs keep the date range; the date form keeps the tab
+        'date_query': '&'.join(f'{k}={v:%Y-%m-%d}' for k, v in
+                               (('from', date_from), ('to', date_to)) if v),
+        'max_units': Batch.MAX_UNITS,
+    })
+
+
+@login_required(login_url=LOGIN_URL)
+def batch_add(request):
+    """Manual batch: tick the paid orders that should be packed together."""
+    unbatched = _unbatched_orders()
+
+    if request.method == 'POST':
+        picked = unbatched.filter(order_number__in=request.POST.getlist('orders'))
+        if not picked.exists():
+            messages.error(request, 'Tick at least one order for the batch.')
+        else:
+            with transaction.atomic():
+                batch = Batch.objects.create(
+                    is_manual=True,
+                    note=_text(request.POST, 'note')[:200],
+                    created_by=request.user,
+                )
+                batch.assign_orders(picked, user=request.user)
+            messages.success(request, f'Batch {batch.name} created.')
+            return redirect('dashboard:batch_detail', batch_number=batch.batch_number)
+
+    return render(request, 'dashboard/batch_form.html', {'orders': unbatched})
+
+
+def _move_orders(request, batch, order_numbers, status):
+    """Set one or more batch orders to `status`; each logs a tracking event
+    the customer sees. Returns how many actually changed."""
+    if status not in Batch.STAGE_FLOW:
+        messages.error(request, 'Pick a status to apply.')
+        return 0
+    moved = 0
+    with transaction.atomic():
+        for order in (batch.orders.filter(order_number__in=order_numbers)
+                      .exclude(status__in=[status, Order.STATUS_CANCELLED])):
+            label = dict(Order.STATUS_CHOICES)[status]
+            order.log_event(status, note=f'Your order is now {label}.', user=request.user)
+            moved += 1
+        batch.sync_stage(user=request.user)
+    return moved
+
+
+@login_required(login_url=LOGIN_URL)
+def batch_detail(request, batch_number):
+    """Move the batch through its stages, change orders one by one or in
+    bulk, and (while open) add or remove orders."""
+    Batch.close_expired()
+    batch = get_object_or_404(Batch, batch_number=batch_number)
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+
+        if action == 'stage':
+            stage = request.POST.get('stage')
+            allowed = [step[0] for step in (batch.next_stage, batch.previous_stage) if step]
+            if stage in allowed:
+                batch.set_stage(stage, user=request.user)
+                messages.success(
+                    request, f'Batch moved to "{batch.get_stage_display()}" with all its orders.')
+            else:
+                messages.error(request, 'The batch can only move one step at a time.')
+
+        elif action == 'order_status':
+            moved = _move_orders(request, batch, [request.POST.get('order_number')],
+                                 request.POST.get('status'))
+            if moved:
+                messages.success(request, f'Order {request.POST.get("order_number")} updated.')
+
+        elif action == 'bulk_status':
+            picked = request.POST.getlist('orders')
+            if not picked:
+                messages.error(request, 'Tick the orders to change first.')
+            else:
+                moved = _move_orders(request, batch, picked, request.POST.get('status'))
+                if moved:
+                    messages.success(request, f'{moved} order(s) updated.')
+
+        elif action in ('close', 'add', 'remove') and not batch.is_open:
+            messages.error(request, 'This batch is closed and takes no more orders.')
+        elif action == 'close':
+            batch.close(Batch.CLOSED_MANUAL)
+            messages.success(request, f'Batch {batch.name} closed.')
+        elif action == 'add':
+            added = batch.assign_orders(
+                _unbatched_orders().filter(order_number__in=request.POST.getlist('orders')),
+                user=request.user)
+            messages.success(request, f'{added} order(s) added to the batch.')
+        elif action == 'remove':
+            Order.objects.filter(
+                batch=batch, order_number=request.POST.get('order_number')).update(batch=None)
+            messages.success(request, 'Order removed from the batch.')
+
+        return redirect('dashboard:batch_detail', batch_number=batch.batch_number)
+
+    orders = batch.orders.prefetch_related('items').order_by('batch_order_id', 'placed_at')
+    return render(request, 'dashboard/batch_detail.html', {
+        'batch': batch,
+        'orders': orders,
+        'totals': orders.aggregate(amount=Sum('total')),
+        'summary': batch.product_summary(),
+        'unbatched': _unbatched_orders() if batch.is_open else [],
+        'stage_choices': Batch.STAGE_CHOICES,
+        'max_units': Batch.MAX_UNITS,
+    })
+
+
+@login_required(login_url=LOGIN_URL)
+def batch_labels(request, batch_number):
+    """Printable shipping labels: From / To for every order, 4 per A4 page."""
+    batch = get_object_or_404(Batch, batch_number=batch_number)
+    orders = list(batch.orders.exclude(status=Order.STATUS_CANCELLED)
+                  .prefetch_related('items').order_by('batch_order_id', 'placed_at'))
+    return render(request, 'dashboard/batch_labels.html', {
+        'batch': batch,
+        'pages': [orders[i:i + 4] for i in range(0, len(orders), 4)],
+        'order_count': len(orders),
+    })
+
+
 # ============= COMBO MANAGEMENT =============
+# Add and edit happen in a pop-up on the list page, like the gallery.
+
+def _combos_context():
+    return {'combos': Combo.objects.prefetch_related('products')}
+
 
 @login_required(login_url=LOGIN_URL)
 def combos_list(request):
-    combos = Combo.objects.prefetch_related('products')
-    return render(request, 'dashboard/combos_list.html', {'combos': combos})
+    form_context, _ = _save_combo(request)
+    return render(request, 'dashboard/combos_list.html', {**_combos_context(), **form_context})
 
 
 def _save_combo(request, combo=None):
@@ -1079,7 +1389,7 @@ def _save_combo(request, combo=None):
             target.save()
             target.products.set(data['products'])
 
-            messages.success(request, f'Combo "{target.name}" saved.')
+            messages.success(request, f'Combo "{target.name}" {"updated" if combo else "added"}.')
             return None, redirect('dashboard:combos_list')
 
         messages.error(request, 'Please fix the errors below.')
@@ -1088,7 +1398,7 @@ def _save_combo(request, combo=None):
         'data': data,
         'errors': errors,
         'combo': combo,
-        'products': FoodProduct.objects.filter(is_active=True),
+        'products': FoodProduct.objects.filter(is_active=True).order_by('name'),
     }
     return context, None
 
@@ -1096,14 +1406,16 @@ def _save_combo(request, combo=None):
 @login_required(login_url=LOGIN_URL)
 def combo_add(request):
     context, response = _save_combo(request)
-    return response or render(request, 'dashboard/combo_form.html', context)
+    return response or render(request, 'dashboard/combos_list.html',
+                              {**_combos_context(), **context, 'modal_open': True})
 
 
 @login_required(login_url=LOGIN_URL)
 def combo_edit(request, pk):
     combo = get_object_or_404(Combo, pk=pk)
     context, response = _save_combo(request, combo)
-    return response or render(request, 'dashboard/combo_form.html', context)
+    return response or render(request, 'dashboard/combos_list.html',
+                              {**_combos_context(), **context, 'modal_open': True})
 
 
 @login_required(login_url=LOGIN_URL)
@@ -1117,11 +1429,14 @@ def combo_delete(request, pk):
 
 
 # ============= GALLERY MANAGEMENT =============
+# Add and edit happen in a pop-up on the list page; the add/edit URLs render
+# the same page with the pop-up open (direct links, or a submit with errors).
 
 @login_required(login_url=LOGIN_URL)
 def gallery_list(request):
+    form_context, _ = _save_gallery(request)
     return render(request, 'dashboard/gallery_list.html',
-                  {'images': GalleryImage.objects.all()})
+                  {'images': GalleryImage.objects.all(), **form_context})
 
 
 def _save_gallery(request, gallery=None):
@@ -1150,7 +1465,7 @@ def _save_gallery(request, gallery=None):
                 target.image = request.FILES['image']
             target.save()
 
-            messages.success(request, 'Image saved.')
+            messages.success(request, f'Image "{target.title}" {"updated" if gallery else "added"}.')
             return None, redirect('dashboard:gallery_list')
 
         messages.error(request, 'Please fix the errors below.')
@@ -1161,14 +1476,16 @@ def _save_gallery(request, gallery=None):
 @login_required(login_url=LOGIN_URL)
 def gallery_add(request):
     context, response = _save_gallery(request)
-    return response or render(request, 'dashboard/gallery_form.html', context)
+    return response or render(request, 'dashboard/gallery_list.html',
+                              {'images': GalleryImage.objects.all(), **context, 'modal_open': True})
 
 
 @login_required(login_url=LOGIN_URL)
 def gallery_edit(request, pk):
     gallery = get_object_or_404(GalleryImage, pk=pk)
     context, response = _save_gallery(request, gallery)
-    return response or render(request, 'dashboard/gallery_form.html', context)
+    return response or render(request, 'dashboard/gallery_list.html',
+                              {'images': GalleryImage.objects.all(), **context, 'modal_open': True})
 
 
 @login_required(login_url=LOGIN_URL)

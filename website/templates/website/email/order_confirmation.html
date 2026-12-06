@@ -1,0 +1,223 @@
+{% load avee_extras %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>{% if payment_failed %}Payment not completed for Order {{ order.order_number }}{% elif payment_update %}Payment received for Order {{ order.order_number }}{% else %}Order {{ order.order_number }} confirmed{% endif %}</title>
+<style>
+    /* Only used by clients that support <style> (Gmail, Apple Mail, Outlook.com...). Everything important is also inline. */
+    @media only screen and (max-width: 480px) {
+        .px { padding-left: 18px !important; padding-right: 18px !important; }
+        .btn-cell { display: block !important; width: 100% !important; padding: 5px 0 !important; }
+        .btn-cell a { display: block !important; text-align: center !important; }
+        .h1 { font-size: 22px !important; }
+        .step-label { font-size: 10px !important; }
+        .stat-cell { display: block !important; width: 100% !important; text-align: left !important; }
+    }
+</style>
+</head>
+<body style="margin:0; padding:0; background:#efece2; font-family:'Segoe UI', Arial, Helvetica, sans-serif; color:#24301f; -webkit-text-size-adjust:100%;">
+{# Email clients ignore most CSS -- tables and inline styles only #}
+<div style="display:none; max-height:0; overflow:hidden; opacity:0; color:transparent;">{% if payment_failed %}We received your order, but payment was not completed. Your invoice is attached.{% elif payment_update %}Your order is received and payment is confirmed. Your invoice is attached.{% else %}Thank you! Order {{ order.order_number }} for ₹{{ order.total|inr }} is placed. Your invoice is attached.{% endif %}</div>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#efece2;">
+<tr><td align="center" style="padding:24px 12px;">
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px; background:#ffffff; border-radius:14px; overflow:hidden; box-shadow:0 2px 12px rgba(0,0,0,0.08);">
+
+    <!-- ============ Header ============ -->
+    <tr>
+        <td align="center" class="px" style="background:#1f4d2b; padding:26px 24px 22px; border-bottom:4px solid #e0a106;">
+            <img src="{{ logo_url }}" width="68" height="68" alt="{{ store.name }}" style="display:block; border-radius:50%; margin:0 auto 10px; border:3px solid #ffffff; background:#ffffff;">
+            <div style="font-size:22px; font-weight:700; color:#ffffff; letter-spacing:0.3px;">{{ store.name }}</div>
+            <div style="font-size:11px; letter-spacing:2px; text-transform:uppercase; color:#f2c14e; margin-top:4px;">Purity in every drop</div>
+        </td>
+    </tr>
+
+    <!-- ============ Status headline ============ -->
+    <tr>
+        <td align="center" class="px" style="padding:30px 32px 6px;">
+            {% if payment_failed %}
+                <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 12px;"><tr>
+                    <td align="center" width="56" height="56" style="width:56px; height:56px; border-radius:28px; background:#fdecea; color:#b3261e; font-size:28px; font-weight:700; line-height:56px;">!</td>
+                </tr></table>
+                <div class="h1" style="font-size:25px; font-weight:700; color:#8a1f11; margin-bottom:8px;">Payment not completed</div>
+                <div style="font-size:15px; line-height:1.6; color:#5e6b59;">
+                    Hi {{ order.full_name|truncatewords:1|cut:"…"|cut:"..." }}, we've saved your order <strong style="color:#24301f;">{{ order.order_number }}</strong>, but the payment didn't go through. You can retry it from your order page.
+                </div>
+            {% else %}
+                <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 12px;"><tr>
+                    <td align="center" width="56" height="56" style="width:56px; height:56px; border-radius:28px; background:#e3f1e4; color:#2e7d32; font-size:28px; font-weight:700; line-height:56px;">&#10003;</td>
+                </tr></table>
+                <div class="h1" style="font-size:25px; font-weight:700; color:#1f4d2b; margin-bottom:8px;">
+                    {% if payment_update %}Payment received{% else %}Thank you, {{ order.full_name|truncatewords:1|cut:"…"|cut:"..." }}!{% endif %}
+                </div>
+                <div style="font-size:15px; line-height:1.6; color:#5e6b59;">
+                    {% if payment_update %}
+                        Your payment for order <strong style="color:#24301f;">{{ order.order_number }}</strong> is confirmed{% if order.paid_at %} ({{ order.paid_at|date:"d M Y, g:i a" }}){% endif %}.
+                    {% else %}
+                        We've received your order and our farmers are getting it ready.{% if order.is_paid %} Your payment is confirmed.{% endif %}
+                    {% endif %}
+                    Your invoice is attached to this email as a PDF.
+                </div>
+            {% endif %}
+        </td>
+    </tr>
+
+    {% if not payment_failed %}
+    <!-- ============ Progress tracker ============ -->
+    <tr>
+        <td class="px" style="padding:22px 32px 4px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                    <td align="center" width="25%" style="padding:0 2px;">
+                        <table role="presentation" cellpadding="0" cellspacing="0"><tr><td align="center" width="30" height="30" style="width:30px; height:30px; border-radius:15px; background:#1f4d2b; color:#ffffff; font-size:14px; font-weight:700; line-height:30px;">&#10003;</td></tr></table>
+                    </td>
+                    <td align="center" width="25%" style="padding:0 2px;">
+                        <table role="presentation" cellpadding="0" cellspacing="0"><tr><td align="center" width="30" height="30" style="width:30px; height:30px; border-radius:15px; background:#e6e2d4; color:#8b9486; font-size:13px; font-weight:700; line-height:30px;">2</td></tr></table>
+                    </td>
+                    <td align="center" width="25%" style="padding:0 2px;">
+                        <table role="presentation" cellpadding="0" cellspacing="0"><tr><td align="center" width="30" height="30" style="width:30px; height:30px; border-radius:15px; background:#e6e2d4; color:#8b9486; font-size:13px; font-weight:700; line-height:30px;">3</td></tr></table>
+                    </td>
+                    <td align="center" width="25%" style="padding:0 2px;">
+                        <table role="presentation" cellpadding="0" cellspacing="0"><tr><td align="center" width="30" height="30" style="width:30px; height:30px; border-radius:15px; background:#e6e2d4; color:#8b9486; font-size:13px; font-weight:700; line-height:30px;">4</td></tr></table>
+                    </td>
+                </tr>
+                <tr>
+                    <td align="center" class="step-label" style="padding:6px 2px 0; font-size:11px; font-weight:700; color:#1f4d2b;">Order placed</td>
+                    <td align="center" class="step-label" style="padding:6px 2px 0; font-size:11px; color:#8b9486;">Packed</td>
+                    <td align="center" class="step-label" style="padding:6px 2px 0; font-size:11px; color:#8b9486;">Shipped</td>
+                    <td align="center" class="step-label" style="padding:6px 2px 0; font-size:11px; color:#8b9486;">Delivered</td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+    {% endif %}
+
+    <!-- ============ Order summary card ============ -->
+    <tr>
+        <td class="px" style="padding:22px 32px 8px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fdf8ea; border:1px solid #f1e2b8; border-radius:12px;">
+                <tr>
+                    <td class="stat-cell" style="padding:16px 18px 6px;">
+                        <div style="font-size:11px; text-transform:uppercase; letter-spacing:1px; color:#8a6100;">Order ID</div>
+                        <div style="font-size:22px; font-weight:700; color:#1f4d2b; font-family:Consolas, 'Courier New', monospace; letter-spacing:2px;">{{ order.order_number }}</div>
+                    </td>
+                    <td class="stat-cell" align="right" style="padding:16px 18px 6px;">
+                        <div style="font-size:11px; text-transform:uppercase; letter-spacing:1px; color:#8a6100;">Amount</div>
+                        <div style="font-size:22px; font-weight:700; color:#1f4d2b;">&#8377;{{ order.total|inr }}</div>
+                    </td>
+                </tr>
+                <tr>
+                    <td colspan="2" style="padding:6px 18px 16px; font-size:13px; line-height:1.9; color:#5e6b59;">
+                        <span style="color:#24301f;">{{ order.placed_at|date:"d M Y, g:i a" }}</span> &nbsp;&bull;&nbsp;
+                        {{ order.get_payment_method_display }} &nbsp;&bull;&nbsp;
+                        <span style="display:inline-block; padding:1px 10px; border-radius:999px; font-size:12px; font-weight:700;
+                            {% if order.is_paid %}background:#e3f1e4; color:#2e7d32;{% elif payment_failed %}background:#fdecea; color:#b3261e;{% else %}background:#fff1cf; color:#8a6100;{% endif %}">{{ order.get_payment_status_display }}</span>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+
+    <!-- ============ Primary buttons ============ -->
+    <tr>
+        <td align="center" class="px" style="padding:14px 32px 4px;">
+            <table role="presentation" cellpadding="0" cellspacing="0">
+                <tr>
+                    <td class="btn-cell" style="padding:5px;">
+                        <a href="{{ order_url }}" style="display:inline-block; background:#e0a106; color:#24301f; font-weight:700; font-size:15px; text-decoration:none; padding:13px 26px; border-radius:8px;">{% if payment_failed %}Retry payment{% else %}Track my order{% endif %}</a>
+                    </td>
+                    <td class="btn-cell" style="padding:5px;">
+                        <a href="{{ invoice_url }}" style="display:inline-block; background:#ffffff; color:#1f4d2b; font-weight:700; font-size:15px; text-decoration:none; padding:11px 24px; border-radius:8px; border:2px solid #1f4d2b;">View invoice</a>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+
+    <!-- ============ Items ============ -->
+    <tr>
+        <td class="px" style="padding:22px 32px 6px;">
+            <div style="font-size:16px; font-weight:700; color:#1f4d2b; padding-bottom:8px; border-bottom:2px solid #1f4d2b;">What you ordered</div>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;">
+                {% for item in items %}
+                    <tr>
+                        <td style="padding:12px 0; border-bottom:1px solid #f0ede3;">
+                            <div style="font-weight:600; color:#24301f;">{{ item.product_name }}</div>
+                            <div style="font-size:13px; color:#6e7869; margin-top:2px;">{{ item.variant_label }} &nbsp;&times;&nbsp; {{ item.quantity }} &nbsp;@&nbsp; &#8377;{{ item.unit_price|inr }}</div>
+                        </td>
+                        <td align="right" valign="top" style="padding:12px 0; border-bottom:1px solid #f0ede3; font-weight:700; color:#24301f; white-space:nowrap;">&#8377;{{ item.line_total|inr }}</td>
+                    </tr>
+                {% endfor %}
+                <tr>
+                    <td style="padding:12px 0 3px; color:#5e6b59;">Subtotal</td>
+                    <td align="right" style="padding:12px 0 3px; color:#5e6b59;">&#8377;{{ order.subtotal|inr }}</td>
+                </tr>
+                <tr>
+                    <td style="padding:3px 0; color:#5e6b59;">Delivery</td>
+                    <td align="right" style="padding:3px 0; color:#5e6b59;">{% if order.shipping_fee %}&#8377;{{ order.shipping_fee|inr }}{% else %}<strong style="color:#2e7d32;">FREE</strong>{% endif %}</td>
+                </tr>
+                {% if order.discount %}
+                    <tr>
+                        <td style="padding:3px 0; color:#2e7d32;">Discount</td>
+                        <td align="right" style="padding:3px 0; color:#2e7d32;">&minus;&#8377;{{ order.discount|inr }}</td>
+                    </tr>
+                {% endif %}
+            </table>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:10px; background:#1f4d2b; border-radius:8px;">
+                <tr>
+                    <td style="padding:13px 16px; font-size:17px; font-weight:700; color:#ffffff;">Total</td>
+                    <td align="right" style="padding:13px 16px; font-size:19px; font-weight:700; color:#f2c14e;">&#8377;{{ order.total|inr }}</td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+
+    <!-- ============ Delivery ============ -->
+    <tr>
+        <td class="px" style="padding:20px 32px 6px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f6ee; border-left:4px solid #e0a106; border-radius:8px;">
+                <tr>
+                    <td style="padding:14px 18px; font-size:14px; line-height:1.65; color:#24301f;">
+                        <div style="font-size:11px; text-transform:uppercase; letter-spacing:1px; color:#6e7869; margin-bottom:4px;">Delivering to</div>
+                        <strong style="color:#1f4d2b; font-size:15px;">{{ order.full_name }}</strong><br>
+                        {{ order.address_line1 }}{% if order.address_line2 %}, {{ order.address_line2 }}{% endif %}<br>
+                        {{ order.city }}{% if order.district %}, {{ order.district }}{% endif %}, {{ order.state }} - {{ order.pincode }}<br>
+                        <span style="color:#6e7869;">Phone:</span> {{ order.phone }}
+                        <div style="margin-top:10px; padding-top:10px; border-top:1px solid #e6e2d4; color:#1f4d2b; font-weight:600;">
+                            Estimated delivery: within {{ store.delivery_days }} days
+                        </div>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+
+    <!-- ============ Help ============ -->
+    <tr>
+        <td class="px" style="padding:18px 32px 28px; font-size:14px; line-height:1.7; color:#5e6b59;">
+            <strong style="color:#1f4d2b;">Need help with your order?</strong><br>
+            Call us on <a href="tel:{{ store.support_phone|cut:' ' }}" style="color:#8a6100; font-weight:700; text-decoration:none;">{{ store.support_phone }}</a>
+            or just reply to this email and quote your order ID <strong style="color:#24301f;">{{ order.order_number }}</strong>.
+            <div style="margin-top:12px;">Thank you for choosing {{ store.name }} and supporting our farmers. &#128591;</div>
+        </td>
+    </tr>
+
+    <!-- ============ Footer ============ -->
+    <tr>
+        <td align="center" class="px" style="background:#1f4d2b; padding:18px 24px; font-size:12px; line-height:1.7; color:#d9e3d3;">
+            <strong style="color:#ffffff;">{{ store.name }}</strong><br>
+            {{ store.address }}<br>
+            {% if store.fssai_number %}FSSAI {{ store.fssai_number }} &nbsp;&bull;&nbsp; {% endif %}<a href="{{ site_url }}" style="color:#f2c14e; text-decoration:none; font-weight:700;">{{ site_host }}</a>
+        </td>
+    </tr>
+
+</table>
+
+</td></tr>
+</table>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{# Checkbox table of paid, unbatched orders. Expects `orders`. #}
+<div class="table-container">
+    <table>
+        <thead>
+            <tr>
+                <th><input type="checkbox" aria-label="Select all orders"
+                           onclick="this.closest('table').querySelectorAll('tbody input[type=checkbox]').forEach(function (box) { box.checked = this.checked; }, this)"></th>
+                <th>Order</th>
+                <th>Customer</th>
+                <th>Items</th>
+                <th>Units</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for order in orders %}
+                <tr>
+                    <td data-label="Select">
+                        <input type="checkbox" name="orders" value="{{ order.order_number }}" aria-label="Select {{ order.order_number }}">
+                    </td>
+                    <td data-label="Order">
+                        <strong>{{ order.order_number }}</strong><br>
+                        <span class="small-muted">{{ order.placed_at|date:"d M Y, g:i a" }}</span>
+                    </td>
+                    <td data-label="Customer">{{ order.full_name }}<br><span class="small-muted">{{ order.city }}</span></td>
+                    <td data-label="Items">
+                        {% for item in order.items.all %}
+                            <div style="font-size: 0.85rem;">{{ item.product_name }} · {{ item.variant_label }} × {{ item.quantity }}</div>
+                        {% endfor %}
+                    </td>
+                    <td data-label="Units">{{ order.total_quantity }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

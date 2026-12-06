@@ -19,15 +19,31 @@ from django.contrib import admin
 from django.contrib.sitemaps.views import sitemap
 from django.urls import path, include, re_path
 from django.conf import settings
+from django.http import HttpResponse
 from django.views.generic import TemplateView
 from django.views.static import serve
 
 from website.sitemaps import SITEMAPS
 from avee_foods.health import healthz
 
+
+def retire_service_worker(request):
+    """Replace stale root-scoped PWA workers with a worker that unregisters."""
+    response = HttpResponse(
+        'self.addEventListener("install", function (event) { '
+        'event.waitUntil(self.skipWaiting()); });\n'
+        'self.addEventListener("activate", function (event) { '
+        'event.waitUntil(self.registration.unregister()); });\n',
+        content_type="application/javascript; charset=utf-8",
+    )
+    response["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    response["Service-Worker-Allowed"] = "/"
+    return response
+
 urlpatterns = [
     # Reports the running instance's config; see avee_foods/health.py.
     path("healthz/", healthz, name="healthz"),
+    re_path(r"^sw\\?\.js$", retire_service_worker, name="retire_service_worker"),
     path("admin/", admin.site.urls),
     path("dashboard/", include("dashboard.urls")),
     # Search engines

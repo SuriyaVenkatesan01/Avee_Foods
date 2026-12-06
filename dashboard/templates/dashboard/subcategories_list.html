@@ -4,27 +4,21 @@
 
 {% block content %}
 <div class="page-header">
-    <h1 class="page-title">🧴 Subcategories</h1>
-    <a href="{% url 'dashboard:subcategory_add' %}" class="btn">+ Add Subcategory</a>
-</div>
-
-<div class="panel" style="margin-bottom: 1.5rem;">
-    <p style="color: #7f8c8d;">
-        The middle level of the catalog:
-        <strong>Category</strong> (Oils) → <strong>Subcategory</strong> (Groundnut Oil,
-        Coconut Oil, Sesame Oil) → <strong>Product</strong> → pack sizes (250 ml, 1 L, 5 L).
-        Whatever you add here appears in the website menu as a dropdown under its category.
-    </p>
+    <div>
+        <h1 class="page-title">🧴 Subcategories</h1>
+        <span class="small-muted">{{ subcategories|length }} subcategor{{ subcategories|length|pluralize:"y,ies" }}</span>
+    </div>
+    <a href="{% url 'dashboard:subcategory_add' %}" class="btn" data-modal-open="subcategory-modal">+ Add Subcategory</a>
 </div>
 
 {% if categories %}
     <div class="panel" style="margin-bottom: 1.5rem;">
-        <form method="get" style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center;">
-            <select name="category" style="flex: 1 1 240px;" aria-label="Filter by category">
+        <form method="get" class="filter-bar" action="{% url 'dashboard:subcategories_list' %}">
+            <select name="category" aria-label="Filter by category">
                 <option value="">All categories</option>
-                {% for category in categories %}
-                    <option value="{{ category.slug }}" {% if selected_category == category.slug %}selected{% endif %}>
-                        {{ category.icon }} {{ category.name }}
+                {% for cat in categories %}
+                    <option value="{{ cat.slug }}" {% if selected_category == cat.slug %}selected{% endif %}>
+                        {{ cat.icon }} {{ cat.name }}
                     </option>
                 {% endfor %}
             </select>
@@ -42,8 +36,8 @@
             <thead>
                 <tr>
                     <th>Image</th>
-                    <th>Category</th>
                     <th>Subcategory</th>
+                    <th>Category</th>
                     <th>Products</th>
                     <th>Status</th>
                     <th>Actions</th>
@@ -54,36 +48,34 @@
                     <tr>
                         <td class="image-cell" data-label="Image">
                             {% if sub.image %}
-                                <img src="{{ sub.image.url }}" alt="{{ sub.name }}">
+                                <img src="{{ sub.image.url }}" alt="{{ sub.name }}" loading="lazy">
                             {% else %}
-                                <span style="color: #95a5a6;">No Image</span>
+                                <span class="muted">No image</span>
                             {% endif %}
                         </td>
-                        <td data-label="Category">
-                            <span style="background: #d1ecf1; padding: 0.25rem 0.75rem; border-radius: 4px;">
-                                {{ sub.category.icon }} {{ sub.category.name }}
-                            </span>
-                        </td>
                         <td data-label="Subcategory">
-                            <strong>{{ sub.name }}</strong><br>
-                            <span style="font-size: 0.85rem; color: #7f8c8d;">
-                                /{{ sub.category.slug }}/{{ sub.slug }}
-                            </span>
+                            <div>
+                                <strong>{{ sub.name }}</strong><br>
+                                <span class="small-muted">/{{ sub.category.slug }}/{{ sub.slug }}</span>
+                            </div>
+                        </td>
+                        <td data-label="Category">
+                            <span class="pill">{{ sub.category.icon }} {{ sub.category.name }}</span>
                         </td>
                         <td data-label="Products">
                             {% if sub.product_total %}
-                                <a href="{% url 'dashboard:products_list' %}?subcategory={{ sub.pk }}">
-                                    {{ sub.product_total }}
+                                <a href="{% url 'dashboard:products_list' %}?subcategory={{ sub.pk }}" class="pill pill-gold">
+                                    {{ sub.product_total }} product{{ sub.product_total|pluralize }}
                                 </a>
                             {% else %}
-                                <span style="color: #95a5a6;">0</span>
+                                <span class="pill">0</span>
                             {% endif %}
                         </td>
                         <td data-label="Status">
                             {% if sub.is_active %}
-                                <span style="background: #d4edda; color: #155724; padding: 0.25rem 0.75rem; border-radius: 4px;">Active</span>
+                                <span class="pill pill-success">● Active</span>
                             {% else %}
-                                <span style="background: #f8d7da; color: #721c24; padding: 0.25rem 0.75rem; border-radius: 4px;">Hidden</span>
+                                <span class="pill pill-danger">○ Hidden</span>
                             {% endif %}
                         </td>
                         <td data-label="Actions">
@@ -109,10 +101,77 @@
             {% endif %}
         </p>
         {% if categories %}
-            <a href="{% url 'dashboard:subcategory_add' %}" class="btn">Add Your First Subcategory</a>
+            <a href="{% url 'dashboard:subcategory_add' %}" class="btn" data-modal-open="subcategory-modal">Add Your First Subcategory</a>
         {% else %}
             <a href="{% url 'dashboard:category_add' %}" class="btn">Add a Category</a>
         {% endif %}
     </div>
 {% endif %}
+
+<!-- Add / edit pop-up -->
+<div class="modal{% if modal_open %} is-open{% endif %}" id="subcategory-modal"
+     data-close-url="{% url 'dashboard:subcategories_list' %}"
+     {% if subcategory or errors %}data-bound{% endif %}
+     role="dialog" aria-modal="true" aria-labelledby="subcategory-modal-title">
+    <div class="modal-dialog">
+        <form method="post" enctype="multipart/form-data" novalidate
+              action="{% if subcategory %}{% url 'dashboard:subcategory_edit' subcategory.pk %}{% else %}{% url 'dashboard:subcategory_add' %}{% endif %}">
+            {% csrf_token %}
+
+            <div class="modal-head">
+                <h2 id="subcategory-modal-title">
+                    {% if subcategory %}✏️ Edit {{ subcategory.name }}{% else %}➕ Add Subcategory{% endif %}
+                </h2>
+                <button type="button" class="modal-close" data-modal-close aria-label="Close">&times;</button>
+            </div>
+
+            <div class="modal-body">
+                <div class="form-group{% if errors.category %} is-invalid{% endif %}">
+                    <label for="sub-category">Category *</label>
+                    <select id="sub-category" name="category" required>
+                        <option value="">— Select a category —</option>
+                        {% for cat in form_categories %}
+                            <option value="{{ cat.pk }}" {% if data.category == cat.pk|stringformat:"s" %}selected{% endif %}>
+                                {{ cat.icon }} {{ cat.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                    {% if errors.category %}<span class="field-error">{{ errors.category }}</span>{% endif %}
+                    {% if not form_categories %}
+                        <span class="field-error">
+                            No categories yet — <a href="{% url 'dashboard:category_add' %}">add one first</a>.
+                        </span>
+                    {% endif %}
+                </div>
+
+                <div class="form-group{% if errors.name %} is-invalid{% endif %}">
+                    <label for="sub-name">Subcategory name *</label>
+                    <input type="text" id="sub-name" name="name" value="{{ data.name }}"
+                           placeholder="e.g. Groundnut Oil" maxlength="100" required>
+                    {% if errors.name %}<span class="field-error">{{ errors.name }}</span>{% endif %}
+                </div>
+
+                <div class="form-group{% if errors.image %} is-invalid{% endif %}" style="margin-bottom:0;">
+                    <label for="sub-image">Subcategory image {% if not subcategory %}*{% endif %}</label>
+                    <label class="dropzone">
+                        <input type="file" id="sub-image" name="image" accept="image/*" data-preview>
+                        <span class="dropzone-thumb">
+                            {% if subcategory and subcategory.image %}<img src="{{ subcategory.image.url }}" alt="">{% else %}🖼️{% endif %}
+                        </span>
+                        <span class="dropzone-text">
+                            <strong>{% if subcategory %}Change image{% else %}Choose an image{% endif %}</strong>
+                            <span data-file-name>{% if subcategory %}Leave empty to keep the current one{% else %}JPG, PNG or WebP{% endif %}</span>
+                        </span>
+                    </label>
+                    {% if errors.image %}<span class="field-error">{{ errors.image }}</span>{% endif %}
+                </div>
+            </div>
+
+            <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+                <button type="submit" class="btn">{% if subcategory %}Update Subcategory{% else %}Save Subcategory{% endif %}</button>
+            </div>
+        </form>
+    </div>
+</div>
 {% endblock %}

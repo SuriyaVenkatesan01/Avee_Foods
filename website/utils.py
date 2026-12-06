@@ -7,11 +7,12 @@ import secrets
 import string
 from decimal import Decimal
 from io import BytesIO
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from django.conf import settings
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives, send_mail
 from django.template.loader import render_to_string
+from django.templatetags.static import static
 from django.urls import reverse
 
 logger = logging.getLogger(__name__)
@@ -135,31 +136,89 @@ def remember_order(request, order):
 # Email
 # ---------------------------------------------------------------------------
 
-def send_order_confirmation(order):
-    """Email the customer their confirmation, and copy the store.
+def mail_configured():
+    """Is real SMTP set up? The console backend only prints to the log.
+
+    Without EMAIL_HOST_PASSWORD settings falls back to the console backend, so
+    on a deploy every "sent" email silently went nowhere. Local DEBUG runs keep
+    printing to the console as before.
+    """
+    if settings.EMAIL_BACKEND.endswith('console.EmailBackend'):
+        if not settings.DEBUG:
+            logger.error('Email not sent: EMAIL_HOST_PASSWORD is not set on this server')
+            return False
+        logger.warning('EMAIL_HOST_PASSWORD not set: email only printed below, NOT sent')
+    return True
+
+
+def send_order_confirmation(order, payment_update=False):
+    """Email the customer an order confirmation or a newly paid update.
 
     Never raises: a mail server that is down or misconfigured must not lose an
     order that has already been paid for and written to the database.
     """
-    if not order.email:
+    if not order.email or not mail_configured():
         return False
 
     context = {
         'order': order,
+        'payment_update': payment_update,
+        'payment_failed': payment_update and order.payment_status == 'failed',
         'items': list(order.items.all()),
         'store': settings.STORE,
         'site_url': settings.SITE_URL,
+        'site_host': urlsplit(settings.SITE_URL).netloc,
+        # Mail clients load images from the live site, never from localhost
+        'logo_url': f"{settings.SITE_URL}{static('img/logo-192.png')}",
+        # Straight to this order's tracking page (a guest confirms their
+        # mobile number once), plus the general page as a fallback
+        'order_url': f'{settings.SITE_URL}{order.get_absolute_url()}',
+        'invoice_url': f"{settings.SITE_URL}{reverse('website:order_invoice', args=[order.order_number])}",
         'track_url': f"{settings.SITE_URL}{reverse('website:track_order')}",
     }
-    subject = f'Order {order.order_number} confirmed - Avee Foods'
-    body = render_to_string('website/email/order_confirmation.txt', context)
+    if payment_update and order.payment_status == 'failed':
+        subject = f'Payment not completed for Order {order.order_number} - {settings.STORE["name"]}'
+    elif payment_update:
+        subject = f'Payment received for Order {order.order_number} - {settings.STORE["name"]}'
+    else:
+        subject = f'Thank you! Order {order.order_number} confirmed - {settings.STORE["name"]}'
+    text = render_to_string('website/email/order_confirmation.txt', context)
+    html = render_to_string('website/email/order_confirmation.html', context)
 
-    recipients = [order.email]
+    # The office gets a hidden copy, so the customer only sees their own address
     company = getattr(settings, 'COMPANY_EMAIL', '')
-    if company:
-        recipients.append(company)
+    bcc = [company] if company and company.lower() != order.email.lower() else []
+    # Customer replies land in the office inbox
+    reply_to = settings.STORE.get('support_email') or company
 
-    return _send(subject, body, recipients, context=order.order_number)
+    try:
+        message = EmailMultiAlternatives(
+            subject=subject,
+            body=text,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[order.email],
+            bcc=bcc,
+            reply_to=[reply_to] if reply_to else None,
+        )
+        message.attach_alternative(html, 'text/html')
+        _attach_invoice(message, order)
+        message.send(fail_silently=False)
+        email_kind = 'payment confirmation' if payment_update else 'order confirmation'
+        logger.info('%s for %s sent successfully to %s', email_kind, order.order_number, order.email)
+        return True
+    except Exception:
+        logger.exception('Could not send order confirmation %s to %s', order.order_number, order.email)
+        return False
+
+
+def _attach_invoice(message, order):
+    """Attach the PDF invoice. A PDF problem must never stop the email."""
+    from .invoice_pdf import build_invoice_pdf, invoice_filename
+
+    try:
+        message.attach(invoice_filename(order), build_invoice_pdf(order), 'application/pdf')
+    except Exception:
+        logger.exception('Could not build the invoice PDF for %s', order.order_number)
 
 
 def send_tracking_otp(email, code, order_count):
@@ -175,6 +234,8 @@ def send_tracking_otp(email, code, order_count):
 
 
 def _send(subject, body, recipients, context=''):
+    if not mail_configured():
+        return False
     try:
         send_mail(
             subject=subject,
@@ -183,6 +244,7 @@ def _send(subject, body, recipients, context=''):
             recipient_list=recipients,
             fail_silently=False,
         )
+        logger.info('Email (%s) sent successfully to %s', context, recipients)
         return True
     except Exception:
         logger.exception('Could not send mail (%s) to %s', context, recipients)

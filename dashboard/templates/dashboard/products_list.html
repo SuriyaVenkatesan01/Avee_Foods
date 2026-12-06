@@ -3,24 +3,284 @@
 {% block title %}Products - Dashboard{% endblock %}
 
 {% block content %}
+<style>
+    .pl-header-actions {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+    }
+
+    .pl-filter {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+        gap: 0.75rem;
+        align-items: center;
+    }
+
+    .pl-filter-buttons {
+        display: flex;
+        gap: 0.5rem;
+    }
+
+    .pl-search {
+        position: relative;
+    }
+
+    .pl-search input {
+        width: 100%;
+        padding-left: 2.4rem;
+    }
+
+    .pl-search::before {
+        content: '🔍';
+        position: absolute;
+        left: 0.8rem;
+        top: 50%;
+        transform: translateY(-50%);
+        font-size: 0.9rem;
+        opacity: 0.6;
+        pointer-events: none;
+    }
+
+    .pl-filter input[type="search"] {
+        padding: 0.8rem 0.8rem 0.8rem 2.4rem;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        font-size: 1rem;
+        font-family: inherit;
+    }
+
+    .pl-active-filters {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+        font-size: 0.85rem;
+        color: var(--muted);
+    }
+
+    /* ---------- Desktop table ---------- */
+    .pl-table td {
+        vertical-align: middle;
+    }
+
+    .pl-product {
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+        min-width: 220px;
+    }
+
+    .pl-thumb {
+        flex: 0 0 auto;
+        width: 64px;
+        height: 64px;
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--light);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+    }
+
+    .pl-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .pl-name {
+        min-width: 0;
+    }
+
+    .pl-name strong {
+        display: block;
+        color: var(--dark);
+        overflow-wrap: anywhere;
+    }
+
+    .pl-name .small-muted {
+        overflow-wrap: anywhere;
+    }
+
+    .pl-name .pill {
+        margin-top: 0.25rem;
+    }
+
+    .pl-category {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.2rem;
+    }
+
+    .pl-packs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.3rem;
+        max-width: 320px;
+    }
+
+    .pl-pack {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 0.3rem;
+        padding: 0.2rem 0.55rem;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: #faf8f2;
+        font-size: 0.8rem;
+        white-space: nowrap;
+    }
+
+    .pl-pack b {
+        color: var(--dark);
+    }
+
+    .pl-pack.is-low {
+        border-color: #f0c2bc;
+        background: #fdf0ee;
+    }
+
+    .pl-pack.is-low .pl-stock {
+        color: var(--danger);
+        font-weight: 600;
+    }
+
+    .pl-stock {
+        color: var(--muted);
+    }
+
+    .pl-price {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: var(--dark);
+        white-space: nowrap;
+    }
+
+    .pl-actions {
+        display: flex;
+        gap: 0.5rem;
+    }
+
+    /* ---------- Tablet: hide the less important column ---------- */
+    @media (max-width: 1100px) and (min-width: 641px) {
+        .pl-table .pl-col-category {
+            display: none;
+        }
+
+        .pl-filter {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        }
+
+        .pl-search {
+            grid-column: 1 / -1;
+        }
+    }
+
+    /* ---------- Mobile: each product is a card ---------- */
+    @media (max-width: 640px) {
+        .pl-header-actions {
+            width: 100%;
+        }
+
+        .pl-header-actions .btn {
+            flex: 1 1 0;
+            width: auto;
+            padding-left: 0.75rem;
+            padding-right: 0.75rem;
+        }
+
+        .pl-filter {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        }
+
+        .pl-search,
+        .pl-filter-buttons {
+            grid-column: 1 / -1;
+        }
+
+        .pl-filter-buttons .btn {
+            flex: 1 1 0;
+        }
+
+        .pl-table tbody tr {
+            padding: 1rem;
+        }
+
+        /* Product cell: no label, thumb + name across the full card */
+        .pl-table td.pl-cell-product {
+            display: block;
+            padding: 0 0 0.75rem;
+            text-align: left;
+        }
+
+        .pl-table td.pl-cell-product::before,
+        .pl-table td.pl-cell-actions::before,
+        .pl-table td.pl-cell-packs::before {
+            display: none;
+        }
+
+        .pl-product {
+            min-width: 0;
+        }
+
+        .pl-thumb {
+            width: 72px;
+            height: 72px;
+        }
+
+        .pl-category {
+            align-items: flex-end;
+        }
+
+        .pl-table td.pl-cell-packs {
+            display: block;
+            text-align: left;
+        }
+
+        .pl-packs {
+            max-width: none;
+        }
+
+        .pl-table td.pl-cell-actions {
+            display: block;
+            padding-top: 0.85rem;
+        }
+
+        .pl-actions .btn {
+            flex: 1 1 0;
+        }
+    }
+</style>
+
 <div class="page-header">
-    <h1 class="page-title">🍶 All Products</h1>
-    <a href="{% url 'dashboard:product_add' %}" class="btn">+ Add Product</a>
+    <div>
+        <h1 class="page-title">🍶 Products</h1>
+        <span class="small-muted">{{ products|length }} product{{ products|length|pluralize }}</span>
+    </div>
+    <div class="pl-header-actions">
+        <a href="{% url 'dashboard:stock_list' %}" class="btn btn-secondary">📦 Stock</a>
+        <a href="{% url 'dashboard:product_add' %}" class="btn" data-modal-open="product-modal">+ Add Product</a>
+    </div>
 </div>
 
 <div class="panel" style="margin-bottom: 1.5rem;">
-    <form method="get" style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
-        <input type="search" name="q" value="{{ query }}" placeholder="Search by name…"
-               style="flex: 1 1 220px;" aria-label="Search products">
-        <select name="category" style="flex: 1 1 180px;" aria-label="Filter by category">
+    <form method="get" class="pl-filter" action="{% url 'dashboard:products_list' %}">
+        <div class="pl-search">
+            <input type="search" name="q" value="{{ query }}" placeholder="Search by name…" aria-label="Search products">
+        </div>
+        <select name="category" aria-label="Filter by category">
             <option value="">All categories</option>
-            {% for category in categories %}
-                <option value="{{ category.slug }}" {% if selected_category == category.slug %}selected{% endif %}>
-                    {{ category.icon }} {{ category.name }}
+            {% for cat in categories %}
+                <option value="{{ cat.slug }}" {% if selected_category == cat.slug %}selected{% endif %}>
+                    {{ cat.icon }} {{ cat.name }}
                 </option>
             {% endfor %}
         </select>
-        <select name="subcategory" style="flex: 1 1 180px;" aria-label="Filter by subcategory">
+        <select name="subcategory" aria-label="Filter by subcategory">
             <option value="">All subcategories</option>
             {% for sub in subcategories %}
                 <option value="{{ sub.pk }}" {% if selected_subcategory == sub.pk|stringformat:"s" %}selected{% endif %}>
@@ -28,21 +288,28 @@
                 </option>
             {% endfor %}
         </select>
-        <button type="submit" class="btn btn-small">Filter</button>
-        {% if query or selected_category or selected_subcategory %}
-            <a href="{% url 'dashboard:products_list' %}" class="btn btn-secondary btn-small">Clear</a>
-        {% endif %}
+        <div class="pl-filter-buttons">
+            <button type="submit" class="btn btn-small">Filter</button>
+            {% if query or selected_category or selected_subcategory %}
+                <a href="{% url 'dashboard:products_list' %}" class="btn btn-secondary btn-small">Clear</a>
+            {% endif %}
+        </div>
     </form>
+    {% if query or selected_category or selected_subcategory %}
+        <div class="pl-active-filters">
+            Showing {{ products|length }} result{{ products|length|pluralize }}
+            {% if query %}for <span class="pill">“{{ query }}”</span>{% endif %}
+        </div>
+    {% endif %}
 </div>
 
 {% if products %}
     <div class="table-container">
-        <table>
+        <table class="pl-table">
             <thead>
                 <tr>
-                    <th>Image</th>
-                    <th>Name</th>
-                    <th>Category</th>
+                    <th>Product</th>
+                    <th class="pl-col-category">Category</th>
                     <th>Pack sizes</th>
                     <th>Price</th>
                     <th>Status</th>
@@ -50,61 +317,58 @@
                 </tr>
             </thead>
             <tbody>
-                {% for product in products %}
+                {% for item in products %}
                     <tr>
-                        <td class="image-cell" data-label="Image">
-                            {% if product.image %}
-                                <img src="{{ product.image.url }}" alt="{{ product.name }}">
-                            {% else %}
-                                <span style="color: #95a5a6;">No Image</span>
-                            {% endif %}
-                        </td>
-                        <td data-label="Name">
-                            <strong>{{ product.name }}</strong>
-                            {% if product.is_featured %}
-                                <span style="background:#fff3cd; color:#856404; padding:0.1rem 0.5rem; border-radius:4px; font-size:0.75rem;">★ Featured</span>
-                            {% endif %}
-                            <br>
-                            <span style="font-size: 0.85rem; color: #7f8c8d;">/{{ product.slug }}</span>
-                        </td>
-                        <td data-label="Category">
-                            {% if product.category %}
-                                <span style="background: #d1ecf1; padding: 0.25rem 0.75rem; border-radius: 4px;">
-                                    {{ product.category.icon }} {{ product.category.name }}
+                        <td class="pl-cell-product" data-label="Product">
+                            <div class="pl-product">
+                                <span class="pl-thumb">
+                                    {% if item.image %}
+                                        <img src="{{ item.image.url }}" alt="{{ item.name }}" loading="lazy">
+                                    {% else %}🍶{% endif %}
                                 </span>
-                                {% if product.subcategory %}
-                                    <br>
-                                    <span style="font-size: 0.85rem; color: #7f8c8d;">
-                                        ↳ {{ product.subcategory.name }}
-                                    </span>
-                                {% endif %}
+                                <div class="pl-name">
+                                    <strong>{{ item.name }}</strong>
+                                    <span class="small-muted">/{{ item.slug }}</span>
+                                    {% if item.is_featured %}<br><span class="pill pill-gold">★ Featured</span>{% endif %}
+                                </div>
+                            </div>
+                        </td>
+                        <td class="pl-col-category" data-label="Category">
+                            {% if item.category %}
+                                <div class="pl-category">
+                                    <span class="pill">{{ item.category.icon }} {{ item.category.name }}</span>
+                                    {% if item.subcategory %}<span class="small-muted">↳ {{ item.subcategory.name }}</span>{% endif %}
+                                </div>
                             {% else %}
-                                <span style="color: #c0392b;">Not set</span>
+                                <span class="pill pill-danger">Not set</span>
                             {% endif %}
                         </td>
-                        <td data-label="Pack sizes">
-                            {% if product.variant_total %}
-                                {% for variant in product.variants.all %}
-                                    <span style="display:inline-block; background:#ecf0f1; padding:0.15rem 0.5rem; border-radius:999px; font-size:0.8rem; margin:0.1rem 0;">
-                                        {{ variant.label }} · ₹{{ variant.price }} · {{ variant.stock }} left
-                                    </span>
-                                {% endfor %}
+                        <td class="pl-cell-packs" data-label="Pack sizes">
+                            {% if item.variant_total %}
+                                <div class="pl-packs">
+                                    {% for variant in item.variants.all %}
+                                        <span class="pl-pack{% if item.stock_managed and variant.stock <= 5 %} is-low{% endif %}">
+                                            <b>{{ variant.label }}</b> ₹{{ variant.price }}
+                                            <span class="pl-stock">· {{ variant.stock }} left</span>
+                                        </span>
+                                    {% endfor %}
+                                </div>
                             {% else %}
-                                <span style="color: #c0392b; font-weight: bold;">⚠ No pack size — not sellable</span>
+                                <span class="pill pill-danger">⚠ No pack size — not sellable</span>
                             {% endif %}
                         </td>
-                        <td data-label="Price"><strong>₹{{ product.display_price }}</strong></td>
+                        <td data-label="Price"><span class="pl-price">₹{{ item.display_price }}</span></td>
                         <td data-label="Status">
-                            {% if product.is_active %}
-                                <span style="background: #d4edda; padding: 0.25rem 0.75rem; border-radius: 4px; color: #155724;">Active</span>
+                            {% if item.is_active %}
+                                <span class="pill pill-success">● Active</span>
                             {% else %}
-                                <span style="background: #f8d7da; padding: 0.25rem 0.75rem; border-radius: 4px; color: #721c24;">Inactive</span>
+                                <span class="pill pill-danger">○ Inactive</span>
                             {% endif %}
                         </td>
-                        <td data-label="Actions">
-                            <div class="action-buttons">
-                                <a href="{% url 'dashboard:product_edit' product.pk %}" class="btn btn-secondary btn-small">Edit</a>
-                                <a href="{% url 'dashboard:product_delete' product.pk %}" class="btn btn-danger btn-small">Delete</a>
+                        <td class="pl-cell-actions" data-label="Actions">
+                            <div class="pl-actions">
+                                <a href="{% url 'dashboard:product_edit' item.pk %}" class="btn btn-secondary btn-small">✏️ Edit</a>
+                                <a href="{% url 'dashboard:product_delete' item.pk %}" class="btn btn-danger btn-small">🗑 Delete</a>
                             </div>
                         </td>
                     </tr>
@@ -114,9 +378,17 @@
     </div>
 {% else %}
     <div class="empty-state">
-        <p style="font-size: 1.2rem; margin-bottom: 0.5rem;">📭 No products found</p>
-        <p style="margin-bottom: 1.5rem;">Add a category first, then create the product with its pack sizes.</p>
-        <a href="{% url 'dashboard:product_add' %}" class="btn">Add Your First Product</a>
+        {% if query or selected_category or selected_subcategory %}
+            <p style="font-size: 1.2rem; margin-bottom: 0.5rem;">🔍 No products match</p>
+            <p style="margin-bottom: 1.5rem;">Try a different search or clear the filters.</p>
+            <a href="{% url 'dashboard:products_list' %}" class="btn btn-secondary">Clear filters</a>
+        {% else %}
+            <p style="font-size: 1.2rem; margin-bottom: 0.5rem;">📭 No products yet</p>
+            <p style="margin-bottom: 1.5rem;">Add a category first, then create the product with its pack sizes.</p>
+            <a href="{% url 'dashboard:product_add' %}" class="btn" data-modal-open="product-modal">Add Your First Product</a>
+        {% endif %}
     </div>
 {% endif %}
+
+{% include 'dashboard/product_modal.html' %}
 {% endblock %}

@@ -66,6 +66,25 @@
         </p>
     </div>
 
+    {% if test_mode %}
+        <div class="detail-section test-pay" style="margin-top:1.5rem;">
+            <h2 class="section-title" style="font-size:1.1rem; margin-bottom:0.35rem;">🧪 Test payment</h2>
+            <p class="summary-note" style="margin:0 0 1rem;">
+                Test mode is on (local site only). Pick a result to try the order flow — no money moves.
+            </p>
+            <form method="post" class="test-pay-buttons">
+                {% csrf_token %}
+                <button type="submit" name="test_payment" value="paid" class="btn btn-success">✅ Payment successful</button>
+                <button type="submit" name="test_payment" value="submitted" class="btn">⏳ Submit UTR (verify in dashboard)</button>
+                <button type="submit" name="test_payment" value="failed" class="btn btn-outline">❌ Payment failed</button>
+            </form>
+        </div>
+        <style>
+            .test-pay { border: 2px dashed var(--accent); background: #fffaf0; }
+            .test-pay-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 0.6rem; }
+        </style>
+    {% endif %}
+
     <div class="btn-row" style="margin-top:1.5rem;">
         <a href="{% url 'website:order_detail' order.order_number %}" class="btn btn-outline">
             View order details

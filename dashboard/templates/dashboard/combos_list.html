@@ -3,9 +3,57 @@
 {% block title %}Combos - Dashboard{% endblock %}
 
 {% block content %}
+<style>
+    .combo-products { display: flex; flex-wrap: wrap; gap: 0.3rem; max-width: 320px; }
+    .combo-products .pill { font-size: 0.75rem; }
+    .combo-actions form { display: contents; }
+
+    /* Pop-up */
+    #combo-modal .modal-dialog { --modal-w: 760px; }
+    .combo-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 1rem; }
+    .combo-grid .full { grid-column: 1 / -1; }
+    .c-drop {
+        position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9;
+        border: 2px dashed var(--border); border-radius: 10px; background: var(--light); overflow: hidden;
+        cursor: pointer; text-align: center; transition: border-color 0.2s, background 0.2s;
+    }
+    .c-drop:hover, .c-drop.drag { border-color: var(--accent); background: #fdf6e3; }
+    .is-invalid .c-drop { border-color: var(--danger); }
+    .c-drop input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; z-index: 2; }
+    .c-drop img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .c-drop-empty { display: flex; flex-direction: column; gap: 0.2rem; align-items: center; padding: 1rem; color: var(--dark); }
+    .c-drop-change {
+        position: absolute; bottom: 0.5rem; left: 50%; transform: translateX(-50%); z-index: 1;
+        background: rgba(0,0,0,0.65); color: white; font-size: 0.78rem; padding: 0.25rem 0.7rem; border-radius: 999px; white-space: nowrap;
+    }
+    .c-drop:not(.has-image) .c-drop-change, .c-drop.has-image .c-drop-empty { display: none; }
+
+    /* Product picker: searchable chips */
+    .pick-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; flex-wrap: wrap; }
+    .pick-head input { flex: 1 1 200px; max-width: 260px; padding: 0.45rem 0.7rem; }
+    .pick-list {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr)); gap: 0.4rem;
+        max-height: 210px; overflow-y: auto; padding: 0.15rem;
+    }
+    .pick {
+        display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.6rem; border: 1px solid var(--border);
+        border-radius: 8px; cursor: pointer; font-size: 0.88rem; background: white; transition: border-color 0.15s, background 0.15s;
+    }
+    .pick input { width: auto; margin: 0; accent-color: var(--green); }
+    .pick:has(input:checked) { border-color: var(--green); background: #e3f1e4; font-weight: 600; }
+
+    @media (max-width: 640px) {
+        .combo-grid { grid-template-columns: 1fr; }
+        .pick-head input { max-width: none; }
+    }
+</style>
+
 <div class="page-header">
-    <h1 class="page-title">🎁 All Combos</h1>
-    <a href="{% url 'dashboard:combo_add' %}" class="btn">+ Add Combo</a>
+    <div>
+        <h1 class="page-title">🎁 Combos</h1>
+        <span class="small-muted">{{ combos|length }} combo{{ combos|length|pluralize }} · bundles of products sold together</span>
+    </div>
+    <a href="{% url 'dashboard:combo_add' %}" class="btn" data-combo-add>+ Add Combo</a>
 </div>
 
 {% if combos %}
@@ -27,32 +75,51 @@
                     <tr>
                         <td class="image-cell" data-label="Image">
                             {% if combo.image %}
-                                <img src="{{ combo.image.url }}" alt="{{ combo.name }}">
+                                <img src="{{ combo.image.url }}" alt="{{ combo.name }}" loading="lazy">
                             {% else %}
-                                <span style="color: #95a5a6;">No Image</span>
+                                <span class="muted">No image</span>
                             {% endif %}
                         </td>
-                        <td data-label="Name"><strong>{{ combo.name }}</strong></td>
+                        <td data-label="Name"><strong>{{ combo.name }}</strong><br>
+                            <span class="small-muted">{{ combo.description|truncatewords:10 }}</span></td>
                         <td data-label="Price"><strong>₹{{ combo.price }}</strong></td>
                         <td data-label="Discount">
                             {% if combo.discount_percent %}
-                                <span style="background: #d1ecf1; padding: 0.25rem 0.75rem; border-radius: 4px;">-{{ combo.discount_percent }}%</span>
+                                <span class="pill pill-gold">−{{ combo.discount_percent }}%</span>
                             {% else %}
-                                <span style="color: #95a5a6;">No Discount</span>
+                                <span class="small-muted">—</span>
                             {% endif %}
                         </td>
-                        <td data-label="Products">{{ combo.products.count }} items</td>
+                        <td data-label="Products">
+                            <div class="combo-products">
+                                {% for product in combo.products.all %}
+                                    <span class="pill">{{ product.name }}</span>
+                                {% empty %}
+                                    <span class="small-muted">None</span>
+                                {% endfor %}
+                            </div>
+                        </td>
                         <td data-label="Status">
                             {% if combo.is_active %}
-                                <span style="background: #d4edda; padding: 0.25rem 0.75rem; border-radius: 4px; color: #155724;">Active</span>
+                                <span class="pill pill-success">● Active</span>
                             {% else %}
-                                <span style="background: #f8d7da; padding: 0.25rem 0.75rem; border-radius: 4px; color: #721c24;">Inactive</span>
+                                <span class="pill pill-danger">○ Hidden</span>
                             {% endif %}
                         </td>
                         <td data-label="Actions">
-                            <div class="action-buttons">
-                                <a href="{% url 'dashboard:combo_edit' combo.pk %}" class="btn btn-secondary btn-small">Edit</a>
-                                <a href="{% url 'dashboard:combo_delete' combo.pk %}" class="btn btn-danger btn-small">Delete</a>
+                            <div class="action-buttons combo-actions">
+                                <a href="{% url 'dashboard:combo_edit' combo.pk %}" class="btn btn-secondary btn-small"
+                                   data-combo-edit="{% url 'dashboard:combo_edit' combo.pk %}"
+                                   data-name="{{ combo.name }}" data-description="{{ combo.description }}"
+                                   data-price="{{ combo.price }}" data-discount="{{ combo.discount_percent }}"
+                                   data-active="{{ combo.is_active|yesno:'1,' }}"
+                                   data-products="{% for product in combo.products.all %}{{ product.pk }}{% if not forloop.last %},{% endif %}{% endfor %}"
+                                   data-image="{% if combo.image %}{{ combo.image.url }}{% endif %}">Edit</a>
+                                <form method="post" action="{% url 'dashboard:combo_delete' combo.pk %}"
+                                      onsubmit="return confirm('Delete the combo &quot;{{ combo.name|escapejs }}&quot;?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-danger btn-small">Delete</button>
+                                </form>
                             </div>
                         </td>
                     </tr>
@@ -62,8 +129,204 @@
     </div>
 {% else %}
     <div class="empty-state">
-        <p style="font-size: 1.2rem; margin-bottom: 1rem;">📭 No combos yet</p>
-        <a href="{% url 'dashboard:combo_add' %}" class="btn">Create Your First Combo</a>
+        <p style="font-size: 2.5rem; margin-bottom: 0.5rem;">🎁</p>
+        <p style="font-size: 1.2rem; margin-bottom: 0.5rem;">No combos yet</p>
+        <p style="margin-bottom: 1.25rem;">Bundle a few products together and sell them at one price.</p>
+        <a href="{% url 'dashboard:combo_add' %}" class="btn" data-combo-add>Create your first combo</a>
     </div>
 {% endif %}
+
+<!-- Add / edit pop-up. The server opens it (is-open) for a direct link or a
+     submit with errors; otherwise the buttons above fill and open it in place. -->
+<div class="modal{% if modal_open %} is-open{% endif %}" id="combo-modal"
+     data-close-url="{% url 'dashboard:combos_list' %}"
+     role="dialog" aria-modal="true" aria-labelledby="combo-modal-title">
+    <div class="modal-dialog">
+        <form method="post" enctype="multipart/form-data" novalidate id="combo-form"
+              action="{% if combo %}{% url 'dashboard:combo_edit' combo.pk %}{% else %}{% url 'dashboard:combo_add' %}{% endif %}">
+            {% csrf_token %}
+
+            <div class="modal-head">
+                <h2 id="combo-modal-title">{% if combo %}✏️ Edit combo{% else %}🎁 Add combo{% endif %}</h2>
+                <button type="button" class="modal-close" data-modal-close aria-label="Close">&times;</button>
+            </div>
+
+            <div class="modal-body">
+                <div class="combo-grid">
+                    <div class="form-group full{% if errors.name %} is-invalid{% endif %}">
+                        <label for="c-name">Combo name *</label>
+                        <input type="text" id="c-name" name="name" value="{{ data.name }}" maxlength="200"
+                               placeholder="e.g. Kitchen Starter Pack" required>
+                        {% if errors.name %}<span class="field-error" data-error>{{ errors.name }}</span>{% endif %}
+                    </div>
+
+                    <div class="form-group{% if errors.price %} is-invalid{% endif %}">
+                        <label for="c-price">Combo price (₹) *</label>
+                        <input type="number" id="c-price" name="price" step="0.01" min="0" value="{{ data.price }}" required>
+                        {% if errors.price %}<span class="field-error" data-error>{{ errors.price }}</span>{% endif %}
+                    </div>
+
+                    <div class="form-group{% if errors.discount_percent %} is-invalid{% endif %}">
+                        <label for="c-discount">Discount badge (%)</label>
+                        <input type="number" id="c-discount" name="discount_percent" min="0" max="100" value="{{ data.discount_percent }}">
+                        {% if errors.discount_percent %}<span class="field-error" data-error>{{ errors.discount_percent }}</span>{% endif %}
+                    </div>
+
+                    <div class="form-group{% if errors.description %} is-invalid{% endif %}">
+                        <label for="c-description">Description *</label>
+                        <textarea id="c-description" name="description" rows="6" required
+                                  placeholder="What's in it and why it's a good deal">{{ data.description }}</textarea>
+                        {% if errors.description %}<span class="field-error" data-error>{{ errors.description }}</span>{% endif %}
+                    </div>
+
+                    <div class="form-group{% if errors.image %} is-invalid{% endif %}">
+                        <label for="c-image">Combo image <span data-required-mark>{% if not combo %}*{% endif %}</span></label>
+                        <label class="c-drop{% if combo and combo.image %} has-image{% endif %}" id="c-drop">
+                            <input type="file" id="c-image" name="image" accept="image/*">
+                            <img id="c-preview" alt="" {% if combo and combo.image %}src="{{ combo.image.url }}"{% else %}hidden{% endif %}>
+                            <span class="c-drop-empty">
+                                <span style="font-size: 1.8rem;">🖼️</span>
+                                <strong>Click or drop an image</strong>
+                                <span class="small-muted">JPG, PNG or WebP</span>
+                            </span>
+                            <span class="c-drop-change">Click or drop to change</span>
+                        </label>
+                        <span class="small-muted" id="c-file-name">{% if combo %}Leave empty to keep the current image.{% endif %}</span>
+                        {% if errors.image %}<span class="field-error" data-error>{{ errors.image }}</span>{% endif %}
+                    </div>
+
+                    <div class="form-group full">
+                        <div class="pick-head">
+                            <label style="margin: 0;">Products in this combo <span class="small-muted" id="pick-count"></span></label>
+                            {% if products %}<input type="search" id="pick-search" placeholder="Search products…" autocomplete="off">{% endif %}
+                        </div>
+                        <small class="small-muted" style="display: block; margin-bottom: 0.5rem;">
+                            "Add combo to cart" on the website adds the smallest pack of each product ticked here.
+                        </small>
+                        {% if products %}
+                            <div class="pick-list" id="pick-list">
+                                {% for product in products %}
+                                    <label class="pick" data-name="{{ product.name|lower }}">
+                                        <input type="checkbox" name="products" value="{{ product.pk }}"
+                                               {% if product.pk|stringformat:"s" in data.products %}checked{% endif %}>
+                                        {{ product.name }}
+                                    </label>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <p class="field-error">No active products yet — <a href="{% url 'dashboard:product_add' %}">add one first</a>.</p>
+                        {% endif %}
+                    </div>
+
+                    <div class="form-group full" style="margin-bottom: 0;">
+                        <label class="switch">
+                            <span><strong>Active</strong><small>Show this combo on the website</small></span>
+                            <input type="checkbox" name="is_active" id="c-active" {% if data.is_active %}checked{% endif %}>
+                            <span class="switch-track" aria-hidden="true"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+                <button type="submit" class="btn" id="c-submit">{% if combo %}Save changes{% else %}Create combo{% endif %}</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    // Fill the pop-up for add or edit without leaving the page
+    (function () {
+        var modal = document.getElementById('combo-modal');
+        var form = document.getElementById('combo-form');
+        var drop = document.getElementById('c-drop');
+        var input = document.getElementById('c-image');
+        var preview = document.getElementById('c-preview');
+        var fileName = document.getElementById('c-file-name');
+        var search = document.getElementById('pick-search');
+        var picks = Array.prototype.slice.call(modal.querySelectorAll('.pick'));
+        var addUrl = '{% url "dashboard:combo_add" %}';
+
+        function setPreview(src) {
+            preview.hidden = !src;
+            if (src) preview.src = src; else preview.removeAttribute('src');
+            drop.classList.toggle('has-image', !!src);
+        }
+
+        function updateCount() {
+            var n = modal.querySelectorAll('.pick input:checked').length;
+            document.getElementById('pick-count').textContent = n ? '· ' + n + ' selected' : '';
+        }
+
+        function filterPicks() {
+            var q = search ? search.value.trim().toLowerCase() : '';
+            picks.forEach(function (pick) {
+                pick.style.display = !q || pick.dataset.name.indexOf(q) >= 0 ? '' : 'none';
+            });
+        }
+
+        function fill(link) {
+            var edit = !!link;
+            form.action = edit ? link.dataset.comboEdit : addUrl;
+            form.reset();
+            document.getElementById('c-name').value = edit ? link.dataset.name : '';
+            document.getElementById('c-description').value = edit ? link.dataset.description : '';
+            document.getElementById('c-price').value = edit ? link.dataset.price : '';
+            document.getElementById('c-discount').value = edit ? link.dataset.discount : 0;
+            document.getElementById('c-active').checked = edit ? link.dataset.active === '1' : true;
+            var chosen = edit && link.dataset.products ? link.dataset.products.split(',') : [];
+            modal.querySelectorAll('.pick input').forEach(function (box) {
+                box.checked = chosen.indexOf(box.value) >= 0;
+            });
+            document.getElementById('combo-modal-title').textContent = edit ? '✏️ Edit combo' : '🎁 Add combo';
+            document.getElementById('c-submit').textContent = edit ? 'Save changes' : 'Create combo';
+            modal.querySelector('[data-required-mark]').textContent = edit ? '' : '*';
+            fileName.textContent = edit ? 'Leave empty to keep the current image.' : '';
+            setPreview(edit ? link.dataset.image : '');
+            if (search) { search.value = ''; filterPicks(); }
+            updateCount();
+            // Drop errors left from an earlier failed submit
+            modal.querySelectorAll('[data-error]').forEach(function (el) { el.remove(); });
+            modal.querySelectorAll('.is-invalid').forEach(function (el) { el.classList.remove('is-invalid'); });
+
+            modal.classList.add('is-open');
+            document.body.style.overflow = 'hidden';
+            setTimeout(function () { document.getElementById('c-name').focus(); }, 50);
+        }
+
+        document.addEventListener('click', function (e) {
+            var add = e.target.closest('[data-combo-add]');
+            var edit = e.target.closest('[data-combo-edit]');
+            if (!add && !edit) return;
+            e.preventDefault();
+            fill(edit);
+        });
+
+        if (search) search.addEventListener('input', filterPicks);
+        modal.addEventListener('change', function (e) {
+            if (e.target.name === 'products') updateCount();
+        });
+        updateCount();
+
+        function showFile(file) {
+            if (!file || file.type.indexOf('image/') !== 0) return;
+            setPreview(URL.createObjectURL(file));
+            fileName.textContent = file.name + ' · ' + Math.round(file.size / 1024) + ' KB';
+        }
+        input.addEventListener('change', function () { showFile(input.files[0]); });
+        ['dragenter', 'dragover'].forEach(function (type) {
+            drop.addEventListener(type, function (e) { e.preventDefault(); drop.classList.add('drag'); });
+        });
+        ['dragleave', 'drop'].forEach(function (type) {
+            drop.addEventListener(type, function (e) { e.preventDefault(); drop.classList.remove('drag'); });
+        });
+        drop.addEventListener('drop', function (e) {
+            if (!e.dataTransfer.files.length) return;
+            input.files = e.dataTransfer.files;
+            showFile(input.files[0]);
+        });
+    })();
+</script>
 {% endblock %}

@@ -32,5 +32,9 @@ services:
         generateValue: true
       - key: DJANGO_MEDIA_ROOT
         value: /var/data/media
+      # Gmail App Password for aveeoils@gmail.com. Without it order
+      # confirmations and tracking codes are never sent. Set in the dashboard.
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
       - key: PYTHON_VERSION
         value: "3.12.13"

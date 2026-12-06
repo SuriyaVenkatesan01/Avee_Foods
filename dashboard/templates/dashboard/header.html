@@ -2,41 +2,51 @@
 <header>
     <div class="header-content">
         <div class="header-left">
+            {# Desktop: collapse the sidebar to icons. Mobile: open the drawer. #}
             <button class="sidebar-toggle" id="sidebar-toggle" type="button"
                     aria-label="Toggle menu" aria-expanded="false" aria-controls="sidebar">
                 <span></span><span></span><span></span>
             </button>
+            {# Only shown on mobile, where the sidebar (and its logo) is hidden #}
             <a class="logo-section" href="{% url 'dashboard:home' %}">
                 <img src="{% static 'img/logo-192.png' %}" alt="Avee Foods logo" width="192" height="192">
-                <span class="logo-text"><span class="brand">Avee</span> Foods Dashboard</span>
+                <span class="logo-text"><span class="brand">Avee</span> Foods</span>
             </a>
         </div>
 
         <div class="header-actions">
-            <div class="user-menu">
-                <div class="user-info">
-                    <div class="user-name">👤 {{ user.first_name|default:user.username }}</div>
-                    <div class="user-role">Administrator</div>
-                </div>
-                <div class="user-avatar" title="Go to profile">
-                    {{ user.first_name|default:user.username|first|upper }}
-                </div>
-            </div>
+            <button type="button" class="header-icon-btn hide-mobile" id="fullscreen-toggle" title="Full screen">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+                <span class="sr-only">Full screen</span>
+            </button>
+            <a href="{% url 'website:home' %}" class="header-icon-btn" title="Visit website" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>
+                <span class="sr-only">Visit website</span>
+            </a>
 
-            <div class="header-buttons">
-                <a href="{% url 'dashboard:profile' %}" class="btn-header btn-profile" title="View Profile">
-                    👤 <span class="btn-label">Profile</span>
-                </a>
-                <a href="{% url 'website:home' %}" class="btn-header btn-profile" title="Visit Website" style="background-color: var(--green);">
-                    🌐 <span class="btn-label">Website</span>
-                </a>
-                <form method="post" action="{% url 'dashboard:logout' %}" style="display: inline;">
-                    {% csrf_token %}
-                    <button type="submit" class="btn-header btn-logout" title="Logout">
-                        🚪 <span class="btn-label">Logout</span>
-                    </button>
-                </form>
-            </div>
+            {# Profile, website and logout live in one menu behind the avatar #}
+            <details class="account-menu" id="account-menu">
+                <summary aria-label="Account menu">
+                    <span class="user-avatar">{{ user.first_name|default:user.username|first|upper }}</span>
+                    <span class="user-info">
+                        <span class="user-name">{{ user.first_name|default:user.username }}</span>
+                        <span class="user-role">Administrator</span>
+                    </span>
+                    <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </summary>
+                <div class="account-dropdown">
+                    <div class="account-head">
+                        <strong>{{ user.get_full_name|default:user.username }}</strong>
+                        {% if user.email %}<span>{{ user.email }}</span>{% endif %}
+                    </div>
+                    <a href="{% url 'dashboard:profile' %}">👤 Profile</a>
+                    <a href="{% url 'website:home' %}" target="_blank" rel="noopener">🌐 Visit website</a>
+                    <form method="post" action="{% url 'dashboard:logout' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="logout">🚪 Logout</button>
+                    </form>
+                </div>
+            </details>
         </div>
     </div>
 </header>

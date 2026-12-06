@@ -1,16 +1,19 @@
 {% extends 'website/base.html' %}
 {% load static avee_extras %}
 
-{% block title %}Cold Pressed & Wood Pressed Oils Online | Farm Fresh | {{ store.name }}{% endblock %}
+{% block title %}Cold-Pressed Oils Online Across India | {{ store.name }}{% endblock %}
 
-{% block meta_description %}Buy 100% pure cold pressed (marachekku) groundnut, coconut, sesame and mustard oil online from {{ store.name }}. Sourced direct from Tamil Nadu farmers, chemical-free, lab tested and delivered to your door. Free shipping above ₹{{ store.free_shipping_above|inr }}.{% endblock %}
+{% block meta_description %}Shop cold-pressed groundnut, coconut, sesame and mustard oils from {{ store.name }}. Sourced from Tamil Nadu farmers and delivered across India. Free delivery above &#8377;{{ store.free_shipping_above|inr }}.{% endblock %}
 
-{% block og_title %}Cold Pressed & Wood Pressed Oils Online | {{ store.name }}{% endblock %}
-{% block og_description %}Chemical-free chekku oils and hand-picked nuts, pressed in small batches and shipped straight from the farm to your kitchen.{% endblock %}
-{% block twitter_title %}Cold Pressed Oils Online | {{ store.name }}{% endblock %}
-{% block twitter_description %}Chemical-free chekku oils and hand-picked nuts, farm to home.{% endblock %}
+{% block og_title %}Cold-Pressed Oils Online Across India | {{ store.name }}{% endblock %}
+{% block og_description %}Shop traditional cold-pressed oils sourced from Tamil Nadu farmers and delivered to homes across India.{% endblock %}
+{% block twitter_title %}Cold-Pressed Oils Online | {{ store.name }}{% endblock %}
+{% block twitter_description %}Traditional cold-pressed oils, sourced from Tamil Nadu farmers and delivered across India.{% endblock %}
 
 {% block content %}
+{% if banners and not banners.0.has_overlay or banners and banners.0.has_overlay and not banners.0.title %}
+    <h1 class="visually-hidden">Cold-pressed oils from Tamil Nadu farmers, delivered across India</h1>
+{% endif %}
 {% include 'website/partials/_home_banner.html' with banners=banners %}
 
 {% if not banners %}
@@ -29,11 +32,11 @@
     <div class="usp-item">
         {# alt is empty on purpose: the strong/span beside each icon already says it #}
         <span class="usp-icon" aria-hidden="true">
-            <img src="{% static 'img/icon/old_Chekku.png' %}" alt="" loading="lazy" decoding="async">
+            <img src="{% static 'img/icon/oil.png' %}" alt="" loading="lazy" decoding="async">
         </span>
         <div>
-            <strong>Wood pressed (Marachekku)</strong>
-            <span>Slow pressed below 40&deg;C</span>
+            <strong>Cold-pressed oils</strong>
+            <span>Carefully pressed at low temperatures</span>
         </div>
     </div>
     <div class="usp-item">
@@ -41,7 +44,7 @@
             <img src="{% static 'img/icon/oil.png' %}" alt="" loading="lazy" decoding="async">
         </span>
         <div>
-            <strong>Zero chemicals</strong>
+            <strong>Unrefined oils</strong>
             <span>No refining, bleaching or deodorising</span>
         </div>
     </div>
@@ -50,7 +53,7 @@
             <img src="{% static 'img/icon/air-filter.png' %}" alt="" loading="lazy" decoding="async">
         </span>
         <div>
-            <strong>Lab tested purity</strong>
+            <strong>FSSAI licensed</strong>
             <span>FSSAI {{ store.fssai_number }}</span>
         </div>
     </div>
@@ -68,7 +71,7 @@
 {# ============ 2. OUR PRODUCTS ============ #}
 <div class="container">
     <section class="our-products-section" aria-labelledby="our-products-heading">
-        <h2 class="section-title" id="our-products-heading">Our Products</h2>
+        <h2 class="section-title" id="our-products-heading">Shop cold-pressed oils and traditional foods</h2>
         <div class="category-filter-grid" aria-label="Filter products by category">
             <button type="button" class="category-filter active" data-category-filter="all" aria-pressed="true">
                 <span class="category-filter-icon">
@@ -120,13 +123,11 @@
     <div class="band-inner split">
         <div class="split-body">
             <span class="section-eyebrow">The difference</span>
-            <h2 class="section-title" id="why-heading">Why cold pressed oil is worth the switch</h2>
+            <h2 class="section-title" id="why-heading">Why choose cold-pressed oil?</h2>
             <p>
-                Refined oil is crushed at high heat, washed with hexane, bleached and deodorised
-                until nothing of the seed is left but fat. Our oils never see any of that.
-                Groundnut, coconut, sesame and mustard seeds go into a wooden <em>chekku</em> that
-                turns slowly enough to stay under 40&deg;C, so the natural antioxidants,
-                vitamin E and aroma survive the press.
+                We cold-press groundnut, coconut, sesame and mustard seeds at low temperatures.
+                This careful extraction helps preserve each seed's natural flavour, colour and aroma.
+                Our oils are not chemically refined, bleached or deodorised.
             </p>
             <ul class="tick-list">
                 <li>Naturally rich in vitamin E and antioxidants</li>
@@ -149,56 +150,59 @@
     </div>
 </section>
 
-{# ============ 3b. THE CHEKKU MACHINES ============ #}
-{# Photos live in static/img/chekku/ — one card per file that actually exists there. #}
-<section class="band" aria-labelledby="chekku-heading">
+{# ============ 3b. OUR COLD-PRESS PROCESS ============ #}
+<section class="band" aria-labelledby="cold-press-heading">
     <div class="band-inner">
         <div class="section-head">
-            <span class="section-eyebrow">Our press</span>
-            <h2 class="section-title" id="chekku-heading">The chekku, then and now</h2>
+            <span class="section-eyebrow">Our process</span>
+            <h2 class="section-title" id="cold-press-heading">Cold-pressed with care, from seed to bottle</h2>
             <p class="section-lead">
-                The method has not changed in two thousand years &mdash; only the muscle behind it has.
-                Every drop we sell still comes out of a slow-turning wooden pestle.
+                We carefully source the seeds, cold-press the oils, check each batch and pack it for your kitchen.
             </p>
         </div>
 
-        <div class="machine-grid">
-            <article class="machine-card">
-                <div class="machine-photo">
-                    <img src="{% static 'img/chekku/Marachecku_1.jpg' %}"
-                         alt="Rotary wooden marachekku machine with a wooden mortar, used to press oil at the Avee Foods unit"
-                         loading="lazy" decoding="async" width="469" height="426">
+        <div class="process-grid">
+            <article class="process-card">
+                <div class="process-icon">
+                    <img src="{% static 'img/icon/sprout.png' %}" alt="" loading="lazy" decoding="async" width="96" height="96">
                 </div>
-                <div class="machine-body">
-                    <span class="machine-tag">Our unit</span>
-                    <h3>Rotary wood press</h3>
-                    <p>The same wooden mortar and pestle, now turned by a low-RPM motor. Slow enough that the oil never crosses 40&deg;C.</p>
+                <div class="process-body">
+                    <span class="process-step">01 &middot; Source</span>
+                    <h3>Choose quality seeds</h3>
+                    <p>We source groundnut, coconut, sesame and mustard seeds from trusted suppliers in Tamil Nadu.</p>
                 </div>
             </article>
 
-            <article class="machine-card">
-                <div class="machine-photo">
-                    <img src="{% static 'img/chekku/Marachecku_2.jpg' %}"
-                         alt="Steel framed wooden chekku with the pestle lowered into the mortar for small batch pressing"
-                         loading="lazy" decoding="async" width="419" height="477">
+            <article class="process-card">
+                <div class="process-icon">
+                    <img src="{% static 'img/icon/oil.png' %}" alt="" loading="lazy" decoding="async" width="96" height="96">
                 </div>
-                <div class="machine-body">
-                    <span class="machine-tag">Small batch</span>
-                    <h3>Batch press &amp; settle</h3>
-                    <p>Each batch is pressed, then left to settle and filter naturally. No heat, no hexane, no chemical clarification.</p>
+                <div class="process-body">
+                    <span class="process-step">02 &middot; Press</span>
+                    <h3>Cold-press the seeds</h3>
+                    <p>We use a low-temperature cold-press process to produce oils with their natural flavour and aroma.</p>
                 </div>
             </article>
 
-            <article class="machine-card">
-                <div class="machine-photo">
-                    <img src="{% static 'img/chekku/Rotary.jpg' %}"
-                         alt="Wood bodied cold press oil machine with a stainless steel feeding hopper and collection bowl"
-                         loading="lazy" decoding="async" width="389" height="514">
+            <article class="process-card">
+                <div class="process-icon">
+                    <img src="{% static 'img/icon/air-filter.png' %}" alt="" loading="lazy" decoding="async" width="96" height="96">
                 </div>
-                <div class="machine-body">
-                    <span class="machine-tag">Food grade</span>
-                    <h3>Wood-body cold press</h3>
-                    <p>Wooden housing with a stainless steel hopper and collection bowl, so nothing but food-grade surfaces touch the oil.</p>
+                <div class="process-body">
+                    <span class="process-step">03 &middot; Check</span>
+                    <h3>Test every batch</h3>
+                    <p>We check each batch for quality and purity before preparing it for packing.</p>
+                </div>
+            </article>
+
+            <article class="process-card">
+                <div class="process-icon">
+                    <img src="{% static 'img/icon/transport.png' %}" alt="" loading="lazy" decoding="async" width="96" height="96">
+                </div>
+                <div class="process-body">
+                    <span class="process-step">04 &middot; Deliver</span>
+                    <h3>Pack with care</h3>
+                    <p>We carefully pack each bottle and get your order ready for delivery to your home.</p>
                 </div>
             </article>
         </div>
@@ -212,12 +216,11 @@
             <span class="section-eyebrow">Good for the family</span>
             <h2 class="section-title" id="benefits-heading">What you get in every bottle</h2>
             <p class="section-lead">
-                Traditional pressing keeps the goodness that industrial refining strips out.
+                Cold pressing avoids high-heat refining and helps retain each oil's natural character.
                 Here is what that means on your kitchen shelf.
             </p>
         </div>
 
-       
         <div class="benefit-grid">
             <article class="benefit-card">
                 <div class="benefit-icon" aria-hidden="true">
@@ -230,15 +233,15 @@
                 <div class="benefit-icon" aria-hidden="true">
                     <img src="{% static 'img/icon/temperature.png' %}" alt="" loading="lazy" decoding="async">
                 </div>
-                <h3>Pressed under 40&deg;C</h3>
-                <p>Low temperature protects vitamin E, lecithin and the plant sterols that heat destroys.</p>
+                <h3>Pressed at low temperatures</h3>
+                <p>Careful cold pressing helps preserve the natural character of the oil.</p>
             </article>
             <article class="benefit-card">
                 <div class="benefit-icon" aria-hidden="true">
                     <img src="{% static 'img/icon/restaurant.png' %}" alt="" loading="lazy" decoding="async">
                 </div>
                 <h3>Real taste, real aroma</h3>
-                <p>Sambar, poriyal or a simple dosai &mdash; food cooked in chekku oil tastes the way it did at home.</p>
+                <p>Sambar, poriyal or a simple dosai &mdash; cold-pressed oil brings the familiar flavour to your cooking.</p>
             </article>
             <article class="benefit-card">
                 <div class="benefit-icon" aria-hidden="true">
@@ -265,22 +268,13 @@
     </div>
 </section>
 
-{# ============ 5. FARM TO HOME JOURNEY ============ #}
-{% if process_stages %}
-<section class="band band-cream">
-    <div class="band-inner">
-        {% include 'website/partials/_journey.html' with stages=process_stages %}
-    </div>
-</section>
-{% endif %}
-
-{# ============ 6. COMBO PACKS ============ #}
+{# ============ 5. COMBO PACKS ============ #}
 {% if featured_combos %}
 <div class="container">
     <div class="section-head">
         <span class="section-eyebrow">Save more</span>
-        <h2 class="section-title">Combo packs</h2>
-        <p class="section-lead">Our best selling oils bundled together &mdash; the easiest way to stock a month's kitchen.</p>
+        <h2 class="section-title">Cold-pressed oil combo packs</h2>
+        <p class="section-lead">Choose a ready-made mix of oils for your everyday kitchen.</p>
     </div>
     <div class="products-grid">
         {% for combo in featured_combos %}
@@ -301,10 +295,19 @@
 </div>
 {% endif %}
 
+{# ============ 6. FARM TO HOME JOURNEY ============ #}
+{% if process_stages %}
+<section class="band band-cream">
+    <div class="band-inner">
+        {% include 'website/partials/_journey.html' with stages=process_stages %}
+    </div>
+</section>
+{% endif %}
+
 {# ============ 7. NUMBERS ============ #}
 <section class="band band-dark" aria-labelledby="stats-heading">
     <div class="band-inner">
-        <h2 class="section-title" id="stats-heading" style="text-align:center;">Trusted by families across Tamil Nadu</h2>
+        <h2 class="section-title" id="stats-heading" style="text-align:center;">Trusted by customers across Tamil Nadu and India</h2>
         <div class="stats-grid" style="margin-top:2rem;">
             <div>
                 <div class="stat-value">5,000+</div>
@@ -339,7 +342,7 @@ aggregate rating in the schema block would be unsupported.
             <span class="section-eyebrow">Our customers</span>
             <h2 class="section-title" id="reviews-heading">What our customers say</h2>
             <p class="section-lead">
-                Families who switched from refined oil to our chekku oils, in their own words.
+                Families who switched to our cold-pressed oils, in their own words.
             </p>
         </div>
 
@@ -347,7 +350,7 @@ aggregate rating in the schema block would be unsupported.
             <article class="testimonial-card">
                 <div class="stars" aria-label="Rated 5 out of 5">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
                 <blockquote>
-                    &ldquo;The groundnut oil smells exactly like the chekku near my grandmother's
+                    &ldquo;The groundnut oil smells just like the oil I remember from my grandmother's
                     house. My murukku came out perfect. Ordering again for the whole family.&rdquo;
                 </blockquote>
                 <div class="testimonial-who">
@@ -397,8 +400,8 @@ aggregate rating in the schema block would be unsupported.
 <div class="container">
     <div class="section-head">
         <span class="section-eyebrow">Behind the scenes</span>
-        <h2 class="section-title">From our unit</h2>
-        <p class="section-lead">The chekku, the seeds and the people who pack your order.</p>
+        <h2 class="section-title">A look inside our production unit</h2>
+        <p class="section-lead">Meet the people and see the ingredients behind your order.</p>
     </div>
     <div class="gallery-grid">
         {% for image in gallery_images %}
@@ -417,7 +420,7 @@ aggregate rating in the schema block would be unsupported.
 <section class="band band-cream" aria-labelledby="faq-heading">
     <div class="band-inner">
         <div class="section-head">
-            <span class="section-eyebrow">Questions</span>
+            <!-- <span class="section-eyebrow">Questions</span> -->
             <h2 class="section-title" id="faq-heading">Frequently asked questions</h2>
         </div>
 
@@ -425,25 +428,8 @@ aggregate rating in the schema block would be unsupported.
             <details class="faq-q">
                 <summary>What is the difference between cold pressed and refined oil?</summary>
                 <p>
-                    Cold pressed oil is extracted by crushing the seed slowly in a wooden chekku at
-                    under 40&deg;C, with no chemicals involved. Refined oil is extracted with heat and
-                    solvents such as hexane, then bleached and deodorised. Cold pressed oil keeps the
-                    natural nutrients, colour and aroma of the seed; refined oil does not.
-                </p>
-            </details>
-            <details class="faq-q">
-                <summary>How long does cold pressed oil stay good?</summary>
-                <p>
-                    Six months from the pressing date when stored in a cool, dark place with the cap
-                    closed tight. Keep it away from the stove and from direct sunlight. A little
-                    sediment at the bottom is normal &mdash; it is seed matter, not spoilage.
-                </p>
-            </details>
-            <details class="faq-q">
-                <summary>Is the sediment at the bottom of the bottle a problem?</summary>
-                <p>
-                    No. We filter by natural settling instead of chemical clarification, so fine seed
-                    particles remain. It is a sign the oil has not been over-processed.
+                    Cold-pressed oil is extracted at low temperatures without chemical refining.
+                    This helps retain the natural flavour, colour and aroma of the seed.
                 </p>
             </details>
             <details class="faq-q">
@@ -455,10 +441,25 @@ aggregate rating in the schema block would be unsupported.
                 </p>
             </details>
             <details class="faq-q">
+                <summary>How long does cold pressed oil stay good?</summary>
+                <p>
+                    Six months from the pressing date when stored in a cool, dark place with the cap
+                    closed tight. Keep it away from the stove and from direct sunlight. A little
+                    sediment at the bottom is normal &mdash; it is seed matter, not spoilage.
+                </p>
+            </details>
+            <details class="faq-q">
                 <summary>Do you offer cash on delivery?</summary>
                 <p>
                     No. We accept UPI payments only -- GPay, PhonePe or any UPI app.
                     Your order is confirmed as soon as the payment is verified.
+                </p>
+            </details>
+            <details class="faq-q">
+                <summary>Is the sediment at the bottom of the bottle a problem?</summary>
+                <p>
+                    No. We filter by natural settling instead of chemical clarification, so fine seed
+                    particles remain. It is a sign the oil has not been over-processed.
                 </p>
             </details>
             <details class="faq-q">
@@ -484,10 +485,10 @@ aggregate rating in the schema block would be unsupported.
 {# ============ 11. CLOSING CTA ============ #}
 <section class="band band-dark cta-band">
     <div class="band-inner">
-        <h2>Give your family the oil your grandmother used</h2>
+        <h2>Bring home the goodness of tradition</h2>
         <p>
-            Order today and taste the difference real chekku oil makes.
-            Questions before you buy? Call us &mdash; we actually pick up.
+            Traditionally cold-pressed oils, made with care for your family's everyday cooking.
+            Order today or call us &mdash; we're happy to help.
         </p>
         <div class="btn-row">
             <a href="{% url 'website:food_products' %}" class="btn">Start shopping</a>
@@ -496,43 +497,78 @@ aggregate rating in the schema block would be unsupported.
     </div>
 </section>
 
-{# ============ 12. LONG-FORM SEO COPY ============ #}
-<section class="band" aria-label="About our oils">
-    <div class="band-inner seo-copy">
-        <h2>Buy cold pressed oil online from {{ store.name }}</h2>
-        <p>
-            {{ store.name }} is a farmer-first food brand based in Thoothukudi, Tamil Nadu. We press
-            groundnut, coconut, sesame and mustard oil in traditional wooden chekku machines, pack
-            them in small batches and ship them across India. Every seed is bought directly from
-            growers we know by name, which keeps the price fair on both ends and lets us stand
-            behind what goes into the bottle.
-        </p>
+{# ============ 12. FARM TO HOME ============ #}
+<section class="band band-light farm-home-band" aria-labelledby="farm-home-heading">
+    <div class="band-inner">
+        <div class="section-head">
+            <span class="section-eyebrow">Our journey</span>
+            <h2 class="section-title" id="farm-home-heading">Farm to home</h2>
+            <p class="section-lead">From the farmer's hands to your family's table.</p>
+        </div>
+        <div class="farm-home-infographic" role="img" aria-label="Farm to home journey: seeds from our farmers are traditionally pressed, packed with care, delivered, and brought to your family's table.">
+            <svg viewBox="0 0 1100 500" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+                <path class="journey-route" d="M175 145H750C825 145 825 215 750 215H680M420 215H300C235 215 235 330 300 330H420M680 330H850" />
+                <text class="journey-title" x="550" y="220" text-anchor="middle">FARM</text>
+                <text class="journey-to" x="550" y="265" text-anchor="middle">TO YOUR</text>
+                <text class="journey-title" x="550" y="325" text-anchor="middle">HOME</text>
 
-        <h3>Traditional marachekku, not machine refining</h3>
-        <p>
-            Marachekku ennai &mdash; wood pressed oil &mdash; is made the way it was before industrial
-            refineries arrived. The seed is crushed slowly against a wooden pestle, and the friction
-            never pushes the oil past 40&deg;C. Because there is no heat spike and no solvent wash,
-            the vitamin E, antioxidants, natural aroma and colour stay where they belong.
-        </p>
+                <g class="journey-callout journey-farmer">
+                    <path class="callout-tail" d="M450 94h120l-18 24v22h-84v-22z" />
+                    <rect x="450" y="22" width="150" height="74" rx="16" />
+                    <text class="callout-symbol" x="525" y="57" text-anchor="middle">✳</text>
+                    <text class="callout-title" x="525" y="82" text-anchor="middle">FARMER</text>
+                    <text class="journey-caption" x="615" y="45">Seeds from our</text>
+                    <text class="journey-caption" x="615" y="65">farmer network</text>
+                </g>
 
-        <h3>Our range</h3>
-        <p>
-            Cold pressed groundnut oil for everyday frying, virgin coconut oil for curries and hair
-            care, gingelly (sesame) oil for pickles and traditional recipes, and cold pressed mustard
-            oil for North Indian cooking. Alongside the oils we stock hand-picked nuts and
-            traditional dry foods, all from the same farmer network.
-        </p>
+                <g class="journey-callout journey-pressing">
+                    <path class="callout-tail" d="M822 165h22l18 13-18 13h-22z" />
+                    <rect x="860" y="145" width="205" height="76" rx="16" />
+                    <text class="callout-symbol" x="962" y="178" text-anchor="middle">✦</text>
+                    <text class="callout-title" x="962" y="204" text-anchor="middle">TRADITIONAL PRESSING</text>
+                    <text class="journey-caption" x="860" y="240">Pressed the traditional way</text>
+                </g>
 
-        <h3>Delivered across India</h3>
-        <p>
-            We deliver to every pincode in India, with free shipping on orders above
-            &#8377;{{ store.free_shipping_above|inr }} and typical delivery in
-            {{ store.delivery_days }} days. Pay by UPI.
-            Need help choosing? Reach us at
-            <a href="tel:{{ store.support_phone }}">{{ store.support_phone }}</a> or
-            <a href="mailto:{{ store.support_email }}">{{ store.support_email }}</a>.
-        </p>
+                <g class="journey-callout journey-delivery">
+                    <path class="callout-tail" d="M208 247h24l-18 16v24h-6z" />
+                    <rect x="28" y="234" width="180" height="76" rx="16" />
+                    <text class="callout-symbol" x="118" y="267" text-anchor="middle">➜</text>
+                    <text class="callout-title" x="118" y="293" text-anchor="middle">DELIVERY</text>
+                    <text class="journey-caption" x="28" y="338">On its way to you</text>
+                </g>
+
+                <g class="journey-callout journey-packed">
+                    <path class="callout-tail" d="M347 372l18-24h80l18 24z" />
+                    <rect x="347" y="372" width="150" height="74" rx="16" />
+                    <text class="callout-symbol" x="422" y="405" text-anchor="middle">▣</text>
+                    <text class="callout-title" x="422" y="431" text-anchor="middle">PACKED WITH CARE</text>
+                    <text class="journey-caption" x="510" y="398">Prepared with care</text>
+                    <text class="journey-caption" x="510" y="418">for your kitchen</text>
+                </g>
+
+                <g class="journey-callout journey-home">
+                    <path class="callout-tail" d="M715 372l18-24h80l18 24z" />
+                    <rect x="715" y="372" width="150" height="74" rx="16" />
+                    <text class="callout-symbol" x="790" y="405" text-anchor="middle">⌂</text>
+                    <text class="callout-title" x="790" y="431" text-anchor="middle">YOUR HOME</text>
+                    <text class="journey-caption" x="880" y="398">From our hands</text>
+                    <text class="journey-caption" x="880" y="418">to your table</text>
+                </g>
+
+                <circle class="journey-dot dot-farmer" cx="525" cy="145" r="8" />
+                <circle class="journey-dot dot-pressing" cx="750" cy="145" r="8" />
+                <circle class="journey-dot dot-delivery" cx="300" cy="270" r="8" />
+                <circle class="journey-dot dot-packed" cx="422" cy="330" r="8" />
+                <circle class="journey-dot dot-home" cx="790" cy="330" r="8" />
+            </svg>
+        </div>
+        <ol class="farm-home-mobile" aria-label="Farm to home steps">
+            <li><strong>Farmer</strong><span>Seeds from our farmer network</span></li>
+            <li><strong>Traditional pressing</strong><span>Pressed the traditional way</span></li>
+            <li><strong>Packed with care</strong><span>Prepared for your kitchen</span></li>
+            <li><strong>Delivery</strong><span>On its way to you</span></li>
+            <li><strong>Your home</strong><span>From our hands to your table</span></li>
+        </ol>
     </div>
 </section>
 
@@ -557,55 +593,3 @@ aggregate rating in the schema block would be unsupported.
 </script>
 {% endblock %}
 
-{# FAQPage schema — the questions here must stay in sync with the FAQ section
-   above, otherwise Google treats the markup as spam and drops the rich result. #}
-{% block schema %}
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "What is the difference between cold pressed and refined oil?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Cold pressed oil is extracted by crushing the seed slowly in a wooden chekku at under 40 degrees Celsius, with no chemicals involved. Refined oil is extracted with heat and solvents such as hexane, then bleached and deodorised. Cold pressed oil keeps the natural nutrients, colour and aroma of the seed; refined oil does not."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "How long does cold pressed oil stay good?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Six months from the pressing date when stored in a cool, dark place with the cap closed tight. Keep it away from the stove and from direct sunlight. A little sediment at the bottom is normal - it is seed matter, not spoilage."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Is the sediment at the bottom of the bottle a problem?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "No. We filter by natural settling instead of chemical clarification, so fine seed particles remain. It is a sign the oil has not been over-processed."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "How much does delivery cost and how long does it take?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Delivery is Rs {{ store.shipping_fee|inr }}, and free on orders above Rs {{ store.free_shipping_above|inr }}. Orders usually reach you within {{ store.delivery_days }} days across Tamil Nadu, a little longer for other states."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Which oil should I use for daily cooking?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "For everyday South Indian cooking, groundnut and sesame (gingelly) oil handle regular frying temperatures well. Coconut oil suits poriyal, curries and hair care. Mustard oil works for pickles and North Indian dishes."
-      }
-    }
-  ]
-}
-</script>
-{% endblock %}

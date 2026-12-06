@@ -4,8 +4,11 @@
 
 {% block content %}
 <div class="page-header">
-    <h1 class="page-title">🗂️ Categories</h1>
-    <a href="{% url 'dashboard:category_add' %}" class="btn">+ Add Category</a>
+    <div>
+        <h1 class="page-title">🗂️ Categories</h1>
+        <span class="small-muted">{{ categories|length }} categor{{ categories|length|pluralize:"y,ies" }}</span>
+    </div>
+    <a href="{% url 'dashboard:category_add' %}" class="btn" data-modal-open="category-modal">+ Add Category</a>
 </div>
 
 {% if categories %}
@@ -21,39 +24,41 @@
                 </tr>
             </thead>
             <tbody>
-                {% for category in categories %}
+                {% for item in categories %}
                     <tr>
                         <td class="image-cell" data-label="Image">
-                            {% if category.image %}
-                                <img src="{{ category.image.url }}" alt="{{ category.name }}">
+                            {% if item.image %}
+                                <img src="{{ item.image.url }}" alt="{{ item.name }}" loading="lazy">
                             {% else %}
-                                <span style="color: #95a5a6;">No Image</span>
+                                <span class="muted">No image</span>
                             {% endif %}
                         </td>
                         <td data-label="Category">
-                            <strong>{{ category.name }}</strong><br>
-                            <span style="font-size: 0.85rem; color: #7f8c8d;">/{{ category.slug }}</span>
+                            <div>
+                                <strong>{{ item.name }}</strong><br>
+                                <span class="small-muted">/{{ item.slug }}</span>
+                            </div>
                         </td>
                         <td data-label="Products">
-                            {% if category.product_total %}
-                                <a href="{% url 'dashboard:products_list' %}?category={{ category.slug }}">
-                                    {{ category.product_total }}
+                            {% if item.product_total %}
+                                <a href="{% url 'dashboard:products_list' %}?category={{ item.slug }}" class="pill pill-gold">
+                                    {{ item.product_total }} product{{ item.product_total|pluralize }}
                                 </a>
                             {% else %}
-                                <span style="color: #95a5a6;">0</span>
+                                <span class="pill">0</span>
                             {% endif %}
                         </td>
                         <td data-label="Status">
-                            {% if category.is_active %}
-                                <span style="background: #d4edda; color: #155724; padding: 0.25rem 0.75rem; border-radius: 4px;">Active</span>
+                            {% if item.is_active %}
+                                <span class="pill pill-success">● Active</span>
                             {% else %}
-                                <span style="background: #f8d7da; color: #721c24; padding: 0.25rem 0.75rem; border-radius: 4px;">Hidden</span>
+                                <span class="pill pill-danger">○ Hidden</span>
                             {% endif %}
                         </td>
                         <td data-label="Actions">
                             <div class="action-buttons">
-                                <a href="{% url 'dashboard:category_edit' category.pk %}" class="btn btn-secondary btn-small">Edit</a>
-                                <a href="{% url 'dashboard:category_delete' category.pk %}" class="btn btn-danger btn-small">Delete</a>
+                                <a href="{% url 'dashboard:category_edit' item.pk %}" class="btn btn-secondary btn-small">Edit</a>
+                                <a href="{% url 'dashboard:category_delete' item.pk %}" class="btn btn-danger btn-small">Delete</a>
                             </div>
                         </td>
                     </tr>
@@ -64,10 +69,57 @@
 {% else %}
     <div class="empty-state">
         <p style="font-size: 1.2rem; margin-bottom: 0.5rem;">🗂️ No categories yet</p>
-        <p style="margin-bottom: 1.5rem;">
-            Start here — a product needs a category before you can add it.
-        </p>
-        <a href="{% url 'dashboard:category_add' %}" class="btn">Add Your First Category</a>
+        <p style="margin-bottom: 1.5rem;">Start here — a product needs a category before you can add it.</p>
+        <a href="{% url 'dashboard:category_add' %}" class="btn" data-modal-open="category-modal">Add Your First Category</a>
     </div>
 {% endif %}
+
+<!-- Add / edit pop-up -->
+<div class="modal{% if modal_open %} is-open{% endif %}" id="category-modal"
+     data-close-url="{% url 'dashboard:categories_list' %}"
+     {% if category or errors %}data-bound{% endif %}
+     role="dialog" aria-modal="true" aria-labelledby="category-modal-title">
+    <div class="modal-dialog">
+        <form method="post" enctype="multipart/form-data" novalidate
+              action="{% if category %}{% url 'dashboard:category_edit' category.pk %}{% else %}{% url 'dashboard:category_add' %}{% endif %}">
+            {% csrf_token %}
+
+            <div class="modal-head">
+                <h2 id="category-modal-title">
+                    {% if category %}✏️ Edit {{ category.name }}{% else %}➕ Add Category{% endif %}
+                </h2>
+                <button type="button" class="modal-close" data-modal-close aria-label="Close">&times;</button>
+            </div>
+
+            <div class="modal-body">
+                <div class="form-group{% if errors.name %} is-invalid{% endif %}">
+                    <label for="name">Category name *</label>
+                    <input type="text" id="name" name="name" value="{{ data.name }}"
+                           placeholder="e.g. Cold Pressed Oils" maxlength="100" required>
+                    {% if errors.name %}<span class="field-error">{{ errors.name }}</span>{% endif %}
+                </div>
+
+                <div class="form-group{% if errors.image %} is-invalid{% endif %}" style="margin-bottom:0;">
+                    <label for="image">Category image {% if not category %}*{% endif %}</label>
+                    <label class="dropzone">
+                        <input type="file" id="image" name="image" accept="image/*" data-preview>
+                        <span class="dropzone-thumb">
+                            {% if category and category.image %}<img src="{{ category.image.url }}" alt="">{% else %}🖼️{% endif %}
+                        </span>
+                        <span class="dropzone-text">
+                            <strong>{% if category %}Change image{% else %}Choose an image{% endif %}</strong>
+                            <span data-file-name>{% if category %}Leave empty to keep the current one{% else %}JPG, PNG or WebP{% endif %}</span>
+                        </span>
+                    </label>
+                    {% if errors.image %}<span class="field-error">{{ errors.image }}</span>{% endif %}
+                </div>
+            </div>
+
+            <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+                <button type="submit" class="btn">{% if category %}Update Category{% else %}Save Category{% endif %}</button>
+            </div>
+        </form>
+    </div>
+</div>
 {% endblock %}

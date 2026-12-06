@@ -31,7 +31,9 @@ own duration, videos hold until the clip finishes.
 
             {% if banner.has_overlay %}
                 <div class="banner-overlay">
-                    {% if banner.title %}<h2>{{ banner.title }}</h2>{% endif %}
+                    {% if banner.title %}
+                        {% if forloop.first %}<h1>{{ banner.title }}</h1>{% else %}<h2>{{ banner.title }}</h2>{% endif %}
+                    {% endif %}
                     {% if banner.subtitle %}<p>{{ banner.subtitle }}</p>{% endif %}
                     {% if banner.button_text and banner.button_url %}
                         <a href="{{ banner.button_url }}" class="btn">{{ banner.button_text }}</a>

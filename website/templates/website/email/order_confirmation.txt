@@ -1,11 +1,19 @@
 Hi {{ order.full_name }},
 
-Thank you for your order from {{ store.name }}.
+Thank you for your order from {{ store.name }}. We've received it and our farmers are getting it ready.
+{% if payment_failed %}Payment was not completed for Order {{ order.order_number }}. Status: {{ order.get_payment_status_display }}. You can retry payment from your order page.
+{% elif order.is_paid %}Payment received for Order {{ order.order_number }}{% if order.paid_at %} on {{ order.paid_at|date:"d M Y, g:i a" }}{% endif %}. Your payment is confirmed.{% endif %}
 
 Your order number is {{ order.order_number }}
 Keep this code -- you need it (or your mobile number) to track the order.
 
-Track it here: {{ track_url }}
+Your invoice is attached to this email as a PDF.
+
+Track your order: {{ order_url }}
+View your invoice online: {{ invoice_url }}
+Visit our website: {{ site_url }}
+
+(Or track any order at {{ track_url }} with your order number or mobile number.)
 
 WHAT YOU ORDERED
 {% for item in items %}- {{ item.quantity }} x {{ item.product_name }} ({{ item.variant_label }}) - Rs {{ item.line_total }}

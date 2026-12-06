@@ -1,107 +1,660 @@
 {% extends 'website/base.html' %}
 
 {% block title %}About Avee Foods - Cold Pressed Oil Makers in Villupuram{% endblock %}
-{% block meta_description %}Avee Foods makes wood pressed and cold pressed oils in Villupuram, Tamil Nadu, sourcing groundnut, coconut and sesame straight from farmers.{% endblock %}
+{% block meta_description %}Avee Foods makes cold-pressed oils in Villupuram, Tamil Nadu, sourcing groundnut, coconut and sesame straight from farmers.{% endblock %}
 
 {% block content %}
-<div class="container page-centered">
-    <h1 class="page-title">About Avee Foods</h1>
-    
-    <div class="detail-section" style="margin-bottom: 3rem;">
-        <div class="detail-grid" style="margin-bottom: 0;">
+<style>
+    .about-page {
+        display: grid;
+        gap: clamp(1.2rem, 2.5vw, 2rem);
+        padding-block: clamp(1rem, 2.5vw, 2rem);
+    }
+
+    .about-overview {
+        overflow: hidden;
+        padding: clamp(1.1rem, 3vw, 2.25rem);
+        border: 1px solid #e8e4d8;
+        border-radius: 20px;
+        background:
+            radial-gradient(ellipse at 100% 0%, rgba(226, 174, 42, 0.15), transparent 40%),
+            linear-gradient(135deg, #fffdf6, #f3f6eb);
+    }
+
+    .about-overview-top {
+        display: grid;
+        grid-template-columns: minmax(0, 1.1fr) minmax(300px, 0.9fr);
+        gap: clamp(1.25rem, 3vw, 2rem);
+        align-items: center;
+        padding-bottom: clamp(1rem, 2.5vw, 1.75rem);
+        border-bottom: 1px solid rgba(37, 78, 47, 0.16);
+    }
+
+    .about-eyebrow {
+        margin-bottom: 0.8rem;
+        color: var(--accent-text);
+        font-size: 0.78rem;
+        font-weight: 800;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+    }
+
+    .about-overview h1 {
+        max-width: 18ch;
+        margin-bottom: 0.8rem;
+        color: var(--dark);
+        font-size: clamp(2.1rem, 4.5vw, 3.65rem);
+        line-height: 1.04;
+        letter-spacing: -0.045em;
+    }
+
+    .about-overview-copy {
+        max-width: 56ch;
+        color: var(--muted);
+        font-size: clamp(0.98rem, 1.25vw, 1.1rem);
+        line-height: 1.7;
+    }
+
+    .about-stats {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0;
+        align-self: center;
+        padding: 0.55rem;
+        border-radius: 14px;
+        background: var(--dark);
+    }
+
+    .about-stat {
+        display: flex;
+        min-height: 0;
+        align-items: center;
+        flex-direction: column;
+        justify-content: center;
+        gap: 0.4rem;
+        padding: 0.8rem 0.45rem;
+        border-right: 1px solid rgba(255, 255, 255, 0.22);
+        text-align: center;
+    }
+
+    .about-stat:last-child { border-right: 0; }
+
+    .about-stat strong {
+        color: #fff;
+        font-size: clamp(1.25rem, 2.2vw, 1.8rem);
+        line-height: 1;
+    }
+
+    .about-stat span {
+        color: rgba(255, 255, 255, 0.82);
+        font-size: 0.76rem;
+        line-height: 1.4;
+    }
+
+    .about-overview-bottom {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: clamp(1rem, 2vw, 1.5rem);
+        align-items: stretch;
+        padding-top: clamp(1rem, 2.5vw, 1.75rem);
+    }
+
+    .founder-card {
+        display: grid;
+        grid-template-columns: minmax(150px, 0.72fr) minmax(0, 1.28fr);
+        min-height: 300px;
+        overflow: hidden;
+        border-radius: 14px;
+    }
+
+    .founder-art {
+        position: relative;
+        display: flex;
+        min-height: 300px;
+        align-items: end;
+        justify-content: center;
+        overflow: hidden;
+        background: #e7eddc;
+    }
+
+    .founder-art svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        object-fit: cover;
+    }
+
+    .founder-art-label {
+        position: absolute;
+        right: 0.75rem;
+        bottom: 0.75rem;
+        left: 0.75rem;
+        padding: 0.45rem 0.65rem;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.88);
+        color: var(--dark);
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-align: center;
+    }
+
+    .founder-copy {
+        align-self: center;
+        padding: clamp(1.1rem, 2.5vw, 1.6rem);
+    }
+
+    .founder-copy h2,
+    .registration-card h2,
+    .about-section-heading {
+        margin-bottom: 0.75rem;
+        color: var(--dark);
+        font-size: clamp(1.45rem, 3vw, 2rem);
+        line-height: 1.2;
+    }
+
+    .founder-copy p,
+    .about-body-copy {
+        color: var(--muted);
+        line-height: 1.8;
+    }
+
+    .registration-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-height: 280px;
+        padding-left: clamp(1rem, 2vw, 1.5rem);
+        border-left: 1px solid rgba(37, 78, 47, 0.16);
+    }
+
+    .registration-document {
+        position: relative;
+        display: grid;
+        grid-template-columns: 52px minmax(0, 1fr);
+        align-items: center;
+        gap: 0.45rem 0.9rem;
+        padding: 1rem;
+        border: 1px solid #e1d7b8;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.8);
+        text-align: left;
+    }
+
+    .registration-document::before {
+        display: none;
+    }
+
+    .registration-mark {
+        display: grid;
+        grid-row: 1 / span 4;
+        width: 46px;
+        height: 46px;
+        place-items: center;
+        justify-self: start;
+        border: 1px solid #d5bd79;
+        border-radius: 50%;
+        color: var(--accent-text);
+        font-size: 0.72rem;
+        font-weight: 900;
+        letter-spacing: 0.04em;
+    }
+
+    .registration-document h3 {
+        margin: 0;
+        color: var(--dark);
+        font-size: 1.05rem;
+    }
+
+    .registration-document p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.82rem;
+        line-height: 1.6;
+    }
+
+    .registration-number {
+        color: var(--dark) !important;
+        font-family: Consolas, monospace;
+        padding: 0.4rem 0.55rem;
+        border-radius: 6px;
+        background: #f7f5eb;
+        font-size: 0.92rem !important;
+        overflow-wrap: anywhere;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+    }
+
+    .registration-caption {
+        margin: 0.7rem 0 0;
+        color: var(--muted);
+        font-size: 0.74rem;
+        line-height: 1.5;
+    }
+
+    .about-section {
+        display: grid;
+        gap: 0.8rem;
+    }
+
+    .about-section-heading {
+        margin-bottom: 0;
+    }
+
+    .about-values {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.8rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .about-value {
+        display: grid;
+        align-content: center;
+        justify-items: center;
+        gap: 0.65rem;
+        min-height: 275px;
+        padding: 1.25rem 1.1rem;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: linear-gradient(155deg, #fff, #f8f8f1);
+        text-align: center;
+    }
+
+    .about-step {
+        display: grid;
+        min-width: 34px;
+        height: 28px;
+        place-items: center;
+        padding-inline: 0.55rem;
+        border-radius: 999px;
+        background: #e9efe5;
+        color: var(--dark);
+        font-size: 0.7rem;
+        font-weight: 800;
+    }
+
+    .about-step-image {
+        display: grid;
+        width: 74px;
+        height: 74px;
+        place-items: center;
+        border-radius: 20px;
+        background: #f0f3e8;
+    }
+
+    .about-step-image svg {
+        width: 54px;
+        height: 54px;
+    }
+
+    .about-value h3 {
+        margin: 0;
+        color: var(--dark);
+        font-size: 1rem;
+    }
+
+    .about-value p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.88rem;
+        line-height: 1.65;
+    }
+
+    .about-contact {
+        display: grid;
+        grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        background: #fff;
+        box-shadow: 0 12px 32px rgba(37, 53, 36, 0.07);
+    }
+
+    .about-contact-info {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        padding: clamp(1.25rem, 2.4vw, 2rem);
+        background: #f5f6ed;
+    }
+
+    .about-contact-info address {
+        margin: 0 0 0.75rem;
+        color: var(--muted);
+        font-style: normal;
+        line-height: 1.6;
+    }
+
+    .about-contact-info p {
+        margin: 0.2rem 0;
+        color: var(--muted);
+        line-height: 1.55;
+    }
+
+    .about-contact-info a {
+        color: var(--dark);
+        font-weight: 700;
+    }
+
+    .about-map {
+        min-height: 430px;
+        background: #e8e8df;
+    }
+
+    .about-map iframe {
+        display: block;
+        width: 100%;
+        height: 100%;
+        min-height: 430px;
+        border: 0;
+    }
+
+    .about-directions {
+        display: inline-flex;
+        align-self: flex-start;
+        margin-top: 0.6rem;
+        color: var(--accent-text);
+        font-weight: 700;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 3px;
+    }
+
+    .about-contact-form-title {
+        margin: 0.8rem 0 0;
+        color: var(--dark);
+        font-size: 1rem;
+    }
+
+    .about-contact-info .contact-form {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.65rem;
+        max-width: none;
+        margin-top: 0.85rem;
+    }
+
+    .about-contact-info .contact-form input,
+    .about-contact-info .contact-form textarea {
+        padding: 0.65rem;
+        font-size: 0.9rem;
+    }
+
+    .about-contact-info .contact-form textarea {
+        grid-column: 1 / -1;
+        min-height: 76px;
+    }
+
+    .about-contact-info .contact-form button {
+        min-height: 40px;
+        padding: 0.55rem 1rem;
+    }
+
+    @media (max-width: 800px) {
+        .about-overview-top,
+        .about-overview-bottom,
+        .about-contact {
+            grid-template-columns: 1fr;
+        }
+
+        .registration-card {
+            min-height: 0;
+            padding: 1.25rem 0 0;
+            border-top: 1px solid rgba(37, 78, 47, 0.16);
+            border-left: 0;
+        }
+
+        .about-stats {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .about-values {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .founder-card {
+            grid-template-columns: minmax(170px, 0.8fr) minmax(0, 1.2fr);
+        }
+
+        .about-map,
+        .about-map iframe {
+            min-height: 340px;
+        }
+    }
+
+    @media (max-width: 560px) {
+        .about-page {
+            gap: 1rem;
+            padding-block: 1rem;
+        }
+
+        .about-overview {
+            padding: 1rem;
+            border-radius: 16px;
+        }
+
+        .about-overview-top {
+            gap: 1.5rem;
+        }
+
+        .about-stat {
+            min-height: 110px;
+            padding: 0.7rem;
+        }
+
+        .about-stat span {
+            font-size: 0.72rem;
+        }
+
+        .founder-card {
+            grid-template-columns: 1fr;
+        }
+
+        .founder-art,
+        .founder-art svg {
+            min-height: 260px;
+            max-height: 340px;
+        }
+
+        .about-contact-info .contact-form {
+            grid-template-columns: 1fr;
+        }
+
+        .about-contact-info .contact-form textarea {
+            grid-column: auto;
+        }
+
+        .about-values {
+            grid-template-columns: 1fr;
+        }
+
+        .about-map,
+        .about-map iframe {
+            min-height: 300px;
+        }
+    }
+</style>
+
+<div class="container about-page">
+    <section class="about-overview" aria-labelledby="about-title">
+        <div class="about-overview-top">
             <div>
-                <h2 class="section-title">Who We Are</h2>
-                <p style="line-height: 1.8; margin-bottom: 1rem;">
-                    Avee Foods is a leading food company dedicated to providing the highest quality food products to our customers. With years of experience in the food industry, we have built a reputation for excellence, quality, and customer satisfaction.
-                </p>
-                <p style="line-height: 1.8; margin-bottom: 1rem;">
-                    Our mission is to deliver delicious and healthy food options that bring families and friends together.
-                </p>
+            <p class="about-eyebrow">Rooted in Villupuram · Made with care</p>
+            <h1 id="about-title">Good food begins with honest making.</h1>
+            <p class="about-overview-copy">
+                At Avee Foods, we bring carefully made cold-pressed oils and thoughtfully made foods
+                from our home in Tamil Nadu to yours. We source with care and keep quality at the
+                heart of every batch.
+            </p>
             </div>
-            <div class="info-panel">
-                <div style="text-align: center; padding: 2rem 0;">
-                    <h3 style="font-size: 2rem; color: var(--accent-text); margin-bottom: 0.5rem;">5000+</h3>
-                    <p>Happy Customers</p>
-                </div>
-                <div style="text-align: center; padding: 2rem 0; border-top: 1px solid var(--border);">
-                    <h3 style="font-size: 2rem; color: var(--accent-text); margin-bottom: 0.5rem;">50+</h3>
-                    <p>Product Varieties</p>
-                </div>
-                <div style="text-align: center; padding: 2rem 0; border-top: 1px solid var(--border);">
-                    <h3 style="font-size: 2rem; color: var(--accent-text); margin-bottom: 0.5rem;">10+</h3>
-                    <p>Years Experience</p>
-                </div>
+            <div class="about-stats" aria-label="Avee Foods at a glance">
+                <div class="about-stat"><strong>5000+</strong><span>Happy customers</span></div>
+                <div class="about-stat"><strong>50+</strong><span>Product varieties</span></div>
+                <div class="about-stat"><strong>10+</strong><span>Years of experience</span></div>
             </div>
         </div>
-    </div>
 
-    <div style="margin-bottom: 3rem;">
-        {% include 'website/partials/_journey.html' with stages=process_stages %}
-    </div>
-
-    {% if categories %}
-        <div class="detail-section" style="margin-bottom: 3rem;">
-            <h2 class="section-title">What We Make</h2>
-            <div class="pill-row" style="margin-bottom:0;">
-                {% for category in categories %}
-                    <a href="{{ category.get_absolute_url }}" class="pill">{{ category.icon }} {{ category.name }}</a>
-                {% endfor %}
+        <div class="about-overview-bottom">
+        <article class="founder-card">
+            <div class="founder-art">
+                <svg viewBox="0 0 400 460" role="img" aria-labelledby="founder-art-title">
+                    <title id="founder-art-title">Sample illustration representing an Avee Foods founder</title>
+                    <defs>
+                        <linearGradient id="founder-bg" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0" stop-color="#f2e7c9"/>
+                            <stop offset="1" stop-color="#d5e4d0"/>
+                        </linearGradient>
+                        <linearGradient id="founder-shirt" x1="0" y1="0" x2="0.9" y2="1">
+                            <stop offset="0" stop-color="#466b4a"/>
+                            <stop offset="1" stop-color="#234b36"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="400" height="460" fill="url(#founder-bg)"/>
+                    <circle cx="314" cy="90" r="52" fill="#e2bb57" opacity=".42"/>
+                    <circle cx="76" cy="330" r="94" fill="#fffdf5" opacity=".48"/>
+                    <path d="M37 178c28-51 64-61 99-50-21 22-53 40-99 50Zm26 38c10-46 39-71 77-77-10 34-34 60-77 77Zm236-61c-29-44-64-52-96-39 23 19 54 34 96 39Zm-22 52c-12-43-42-66-78-69 11 31 37 54 78 69Z" fill="#78956c" opacity=".85"/>
+                    <path d="M54 227c25-41 48-69 78-96m190 87c-24-38-48-63-79-85" fill="none" stroke="#69815d" stroke-linecap="round" stroke-width="5"/>
+                    <path d="M99 460c8-87 45-137 101-137s93 50 101 137H99Z" fill="url(#founder-shirt)"/>
+                    <path d="M166 315c5 22 17 35 34 35s29-13 34-35l-34-27-34 27Z" fill="#ad6844"/>
+                    <path d="M143 177c0-57 24-89 59-89s59 32 59 89v32c0 49-28 79-59 79s-59-30-59-79v-32Z" fill="#bd7951"/>
+                    <path d="M140 183c-13-63 17-107 65-107 42 0 66 31 61 86-17-10-28-25-35-43-18 25-48 38-91 39v25Z" fill="#3c2b24"/>
+                    <path d="M145 169c-16 20-13 50 1 61m113-61c16 20 13 50-1 61" fill="none" stroke="#3c2b24" stroke-linecap="round" stroke-width="12"/>
+                    <path d="M171 202h12m39 0h12" stroke="#51352a" stroke-linecap="round" stroke-width="4"/>
+                    <path d="M194 221c3 4 8 4 11 0" fill="none" stroke="#7b4636" stroke-linecap="round" stroke-width="3"/>
+                    <path d="M184 244c11 9 25 9 36 0" fill="none" stroke="#783f34" stroke-linecap="round" stroke-width="4"/>
+                    <path d="M148 354c17 18 35 26 52 26s35-8 52-26l22 106H126l22-106Z" fill="#f3ead4"/>
+                    <path d="M200 351v109" stroke="#d7c8a9" stroke-width="3"/>
+                    <circle cx="200" cy="390" r="5" fill="#d3a33c"/>
+                    <circle cx="200" cy="417" r="5" fill="#d3a33c"/>
+                    <path d="M34 432h70M296 432h70" stroke="#c7ae70" stroke-linecap="round" stroke-width="3" opacity=".7"/>
+                </svg>
+                <span class="founder-art-label">Sample founder illustration</span>
             </div>
+            <div class="founder-copy">
+                <p class="about-eyebrow">Our story</p>
+                <h2>Tradition, carried forward.</h2>
+                <p>
+                    Avee Foods is built on a simple belief: the best food starts with good ingredients
+                    and thoughtful preparation. From Villupuram, our team works to bring familiar,
+                    traditional flavours to everyday kitchens.
+                </p>
+            </div>
+        </article>
+
+        <article class="registration-card">
+            <p class="about-eyebrow">Our credentials</p>
+            <h2>Food safety registration</h2>
+            <div class="registration-document" aria-label="Avee Foods FSSAI registration details">
+                <span class="registration-mark" aria-hidden="true">FSSAI</span>
+                <h3>Registration details</h3>
+                <p>Food business registration number</p>
+                <p class="registration-number">{{ store.fssai_number }}</p>
+                <p>{{ store.name }}</p>
+            </div>
+            <p class="registration-caption">
+                This is a sample display of the registration details provided by Avee Foods, not a
+                scan or replacement for the official licence document.
+            </p>
+        </article>
         </div>
+    </section>
+
+    {% if process_stages %}
+        <section class="about-section" aria-label="How we make our products">
+            {% include 'website/partials/_journey.html' with stages=process_stages %}
+        </section>
     {% endif %}
 
-    <div class="detail-section" style="margin-bottom: 3rem;">
-        <h2 class="section-title">Our Mission</h2>
-        <p style="line-height: 1.8;">
-            To provide delicious, high-quality food products that meet the nutritional needs and preferences of our diverse customers. We are committed to using the finest ingredients, maintaining the highest hygiene standards, and delivering exceptional customer service.
-        </p>
-    </div>
+    <ol class="about-values" aria-label="The journey from farmers to your home">
+        <li class="about-value">
+            <span class="about-step" aria-hidden="true">01</span>
+            <span class="about-step-image">
+                <svg viewBox="0 0 80 80" aria-hidden="true" focusable="false">
+                    <circle cx="40" cy="40" r="35" fill="#e6eddc"/>
+                    <path d="M40 62V34" fill="none" stroke="#456b49" stroke-linecap="round" stroke-width="4"/>
+                    <path d="M39 44c-15 0-22-8-22-19 13 0 22 5 24 16m0 1c1-13 9-21 23-22 0 12-7 21-23 23" fill="#7f9d6f"/>
+                    <path d="M22 63h36" stroke="#bd9650" stroke-linecap="round" stroke-width="4"/>
+                    <path d="M30 56c3-4 6-4 9 0m3 0c3-4 6-4 9 0" fill="none" stroke="#bd9650" stroke-linecap="round" stroke-width="2.5"/>
+                </svg>
+            </span>
+            <h3>Sourced from farmers</h3>
+            <p>We source groundnut, coconut and sesame directly from farmers, so every oil starts with carefully chosen ingredients.</p>
+        </li>
+        <li class="about-value">
+            <span class="about-step" aria-hidden="true">02</span>
+            <span class="about-step-image">
+                <svg viewBox="0 0 80 80" aria-hidden="true" focusable="false">
+                    <circle cx="40" cy="40" r="35" fill="#f3e9d8"/>
+                    <path d="M42 25c-7 9-11 14-11 21a11 11 0 0 0 22 0c0-7-4-12-11-21Z" fill="#d8a533" stroke="#9e7530" stroke-width="2"/>
+                    <path d="M36 47c2 4 5 5 8 5" fill="none" stroke="#fff8e9" stroke-linecap="round" stroke-width="2.5"/>
+                    <path d="M20 24v12m-6-6h12m-10.2-4.2 8.4 8.4m0-8.4-8.4 8.4" fill="none" stroke="#527c5b" stroke-linecap="round" stroke-width="2"/>
+                </svg>
+            </span>
+            <h3>Cold-pressed with care</h3>
+            <p>We cold-press our oils at low temperatures to retain their natural flavour and aroma.</p>
+        </li>
+        <li class="about-value">
+            <span class="about-step" aria-hidden="true">03</span>
+            <span class="about-step-image">
+                <svg viewBox="0 0 80 80" aria-hidden="true" focusable="false">
+                    <circle cx="40" cy="40" r="35" fill="#e5eee8"/>
+                    <path d="M29 17h22v8l-3 5v27a8 8 0 0 1-8 8h-1a8 8 0 0 1-8-8V30l-2-5v-8Z" fill="#fffdf7" stroke="#527c5b" stroke-linejoin="round" stroke-width="3"/>
+                    <path d="M32 44h16v13a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7V44Z" fill="#d8a533"/>
+                    <path d="m36 36 4 4 8-9" fill="none" stroke="#456b49" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+                    <path d="M55 22h7m-3.5-3.5v7" stroke="#bd9650" stroke-linecap="round" stroke-width="2.5"/>
+                </svg>
+            </span>
+            <h3>Tested and packed</h3>
+            <p>Our oils are lab-tested and carefully packed before dispatch, ready for your everyday cooking.</p>
+        </li>
+        <li class="about-value">
+            <span class="about-step" aria-hidden="true">04</span>
+            <span class="about-step-image">
+                <svg viewBox="0 0 80 80" aria-hidden="true" focusable="false">
+                    <circle cx="40" cy="40" r="35" fill="#f3eadb"/>
+                    <path d="m18 37 22-18 22 18v25H18V37Z" fill="#fffdf7" stroke="#527c5b" stroke-linejoin="round" stroke-width="3"/>
+                    <path d="M34 62V45h12v17" fill="#e5eee8" stroke="#527c5b" stroke-width="3"/>
+                    <path d="M25 40h12v-8H25z" fill="#d8a533"/>
+                    <path d="m47 38 7-6 7 6v8H47z" fill="#c89150" stroke="#8c6237" stroke-linejoin="round" stroke-width="2"/>
+                    <path d="M47 38h14m-7-6v14" stroke="#f8f1de" stroke-width="2"/>
+                </svg>
+            </span>
+            <h3>Delivered to your home</h3>
+            <p>From our home in Villupuram, your order travels to your doorstep and into your family's kitchen.</p>
+        </li>
+    </ol>
 
-    <div class="detail-section" style="margin-bottom: 3rem;">
-        <h2 class="section-title">Our Values</h2>
-        <div class="auto-grid">
-            <div class="info-panel" style="text-align: center;">
-                <h3 style="color: var(--accent-text); margin-bottom: 0.5rem;">Quality</h3>
-                <p>We guarantee the highest quality in every product we deliver.</p>
+    <section class="about-section" aria-labelledby="about-location-title">
+        <div>
+            <p class="about-eyebrow">Come say hello</p>
+            <h2 class="about-section-heading" id="about-location-title">Find us in Villupuram</h2>
+        </div>
+        <div class="about-contact">
+            <div class="about-contact-info">
+                <h3>Visit or contact us</h3>
+                <address>{{ store.address }}</address>
+                <p>Phone: <a href="tel:{{ store.support_phone }}">{{ store.support_phone }}</a></p>
+                <p>Email: <a href="mailto:{{ store.support_email }}">{{ store.support_email }}</a></p>
+                <a class="about-directions" href="https://www.google.com/maps?q=12.202935969823022,79.34715330798022" target="_blank" rel="noopener noreferrer">Get directions <span aria-hidden="true">↗</span></a>
+                <h4 class="about-contact-form-title">Send us a message</h4>
+                <form class="contact-form">
+                    <input type="text" placeholder="Your Name" aria-label="Your Name">
+                    <input type="email" placeholder="Your Email" aria-label="Your Email">
+                    <textarea placeholder="Your Message" rows="3" aria-label="Your Message"></textarea>
+                    <button type="submit" class="btn" style="justify-self: start;">Send Message</button>
+                </form>
             </div>
-            <div class="info-panel" style="text-align: center;">
-                <h3 style="color: var(--accent-text); margin-bottom: 0.5rem;">Integrity</h3>
-                <p>We conduct our business with honesty and transparency.</p>
-            </div>
-            <div class="info-panel" style="text-align: center;">
-                <h3 style="color: var(--accent-text); margin-bottom: 0.5rem;">Innovation</h3>
-                <p>We continuously innovate to bring new and exciting products.</p>
+            <div class="about-map">
+                <iframe
+                    src="https://www.google.com/maps/embed?pb=!1m14!1m12!1m3!1d999.9351418508428!2d79.34715330798022!3d12.202935969823022!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!5e1!3m2!1sen!2sin!4v1796534710764!5m2!1sen!2sin"
+                    title="Avee Foods location in Villupuram"
+                    allowfullscreen
+                    loading="lazy"
+                    referrerpolicy="strict-origin-when-cross-origin"></iframe>
             </div>
         </div>
-    </div>
-
-    <div class="detail-section">
-        <h2 class="section-title">Contact Us</h2>
-        <div class="auto-grid">
-            <div>
-                <h3 style="margin-bottom: 0.5rem;">📍 Location</h3>
-                <p>{{ store.address }}</p>
-            </div>
-            <div>
-                <h3 style="margin-bottom: 0.5rem;">📞 Contact</h3>
-                <p>
-                    Phone: <a href="tel:{{ store.support_phone }}">{{ store.support_phone }}</a><br>
-                    Email: <a href="mailto:{{ store.support_email }}">{{ store.support_email }}</a>
-                </p>
-                <p style="margin-top:0.5rem; font-size:0.85rem; color:var(--muted);">
-                    FSSAI: {{ store.fssai_number }} · GSTIN: {{ store.gst_number }}
-                </p>
-            </div>
-        </div>
-        <div style="margin-top: 2rem;">
-            <h3 style="margin-bottom: 1rem;">📧 Get in Touch</h3>
-            <form class="contact-form">
-                <input type="text" placeholder="Your Name" aria-label="Your Name">
-                <input type="email" placeholder="Your Email" aria-label="Your Email">
-                <textarea placeholder="Your Message" rows="5" aria-label="Your Message"></textarea>
-                <button type="submit" class="btn" style="justify-self: start;">Send Message</button>
-            </form>
-        </div>
-    </div>
+    </section>
 </div>
 {% endblock %}

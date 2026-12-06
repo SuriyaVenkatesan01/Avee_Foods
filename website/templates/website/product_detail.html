@@ -43,27 +43,271 @@
     {"@type": "ListItem", "position": 2, "name": "Products",
      "item": "{{ request.scheme }}://{{ request.get_host }}{% url 'website:food_products' %}"}{% if product.category %},
     {"@type": "ListItem", "position": 3, "name": "{{ product.category.name|escapejs }}",
-     "item": "{{ request.scheme }}://{{ request.get_host }}{{ product.category.get_absolute_url }}"}{% endif %},
-    {"@type": "ListItem", "position": {% if product.category %}4{% else %}3{% endif %},
+     "item": "{{ request.scheme }}://{{ request.get_host }}{{ product.category.get_absolute_url }}"}{% endif %}{% if product.category and product.subcategory %},
+    {"@type": "ListItem", "position": 4, "name": "{{ product.subcategory.name|escapejs }}",
+     "item": "{{ request.scheme }}://{{ request.get_host }}{{ product.subcategory.get_absolute_url }}"}{% endif %},
+    {"@type": "ListItem", "position": {% if product.category and product.subcategory %}5{% elif product.category %}4{% else %}3{% endif %},
      "name": "{{ product.name|escapejs }}"}
   ]
 }
 </script>
+
+<style>
+    /* ---------- Breadcrumb: always one line ---------- */
+    .pdp-crumbs {
+        margin: 0 0 clamp(0.85rem, 2.5vw, 1.25rem);
+        font-size: 0.88rem;
+    }
+
+    .pdp-crumbs ol {
+        display: flex;
+        align-items: center;
+        flex-wrap: nowrap;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        min-width: 0;
+        white-space: nowrap;
+    }
+
+    .pdp-crumbs li {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        color: var(--muted);
+    }
+
+    /* Home and Products never shrink; the deeper levels give way first */
+    .pdp-crumbs li.is-fixed { flex-shrink: 0; }
+    .pdp-crumbs li.is-flex { flex-shrink: 1; }
+    .pdp-crumbs li.is-current { flex-shrink: 2; }
+
+    .pdp-crumbs li + li::before {
+        content: '›';
+        flex: 0 0 auto;
+        margin: 0 0.5rem;
+        color: var(--border);
+        font-weight: 700;
+    }
+
+    .pdp-crumbs a,
+    .pdp-crumbs span[aria-current] {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+    }
+
+    .pdp-crumbs a {
+        color: var(--muted);
+        text-decoration: none;
+        transition: color 0.15s;
+    }
+
+    .pdp-crumbs a:hover {
+        color: var(--accent-text);
+        text-decoration: underline;
+    }
+
+    .pdp-crumbs span[aria-current] {
+        color: var(--dark);
+        font-weight: 600;
+    }
+
+    /* ---------- Layout ---------- */
+    .pdp-wrap .detail-grid {
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+        margin-bottom: 0;
+    }
+
+    @media (min-width: 901px) {
+        /* Buy box stays beside the gallery while the page scrolls */
+        .pdp-buy {
+            position: sticky;
+            top: calc(var(--header-h) + 1rem);
+        }
+
+        .pdp-wrap .pdp-slides {
+            height: clamp(360px, 36vw, 520px);
+        }
+    }
+
+    @media (max-width: 900px) {
+        .pdp-wrap .detail-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    /* ---------- Buy box ---------- */
+    .pdp-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin-bottom: 0.65rem;
+    }
+
+    .pdp-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.25rem 0.7rem;
+        border-radius: 999px;
+        background: var(--light);
+        color: var(--dark);
+        font-size: 0.78rem;
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    a.pdp-chip:hover {
+        background: var(--border);
+    }
+
+    .pdp-price-card {
+        padding: 1rem 1.1rem;
+        border-radius: 12px;
+        background: #fdf8ea;
+        border: 1px solid #f1e2b8;
+        margin-bottom: 1.25rem;
+    }
+
+    .pdp-price-card .pdp-price-meta {
+        margin-bottom: 0;
+    }
+
+    .pdp-stock {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        margin-top: 0.6rem;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: var(--green);
+    }
+
+    .pdp-stock.is-out {
+        color: var(--danger);
+    }
+
+    .pdp-actions .qty-stepper {
+        flex: 0 0 auto;
+    }
+
+    .pdp-actions .btn {
+        min-height: 46px;
+    }
+
+    /* ---------- Tabs: one swipeable row on small screens ---------- */
+    @media (max-width: 640px) {
+        .js-tabs .pdp-tablist {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            scrollbar-width: none;
+            margin-left: calc(-1 * clamp(1.25rem, 4vw, 2rem));
+            margin-right: calc(-1 * clamp(1.25rem, 4vw, 2rem));
+            padding: 0 clamp(1.25rem, 4vw, 2rem);
+        }
+
+        .pdp-tablist::-webkit-scrollbar { display: none; }
+
+        .pdp-tab {
+            flex: 0 0 auto;
+        }
+
+        .pdp-wrap .detail-section {
+            padding: 1rem;
+        }
+
+        .pdp-actions {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr);
+        }
+
+        .pdp-actions .pdp-buynow {
+            grid-column: 1 / -1;
+        }
+    }
+
+    /* ---------- Mobile: price + buttons stay in reach ---------- */
+    .pdp-bar {
+        display: none;
+    }
+
+    @media (max-width: 768px) {
+        .pdp-bar {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 90;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            padding: 0.65rem var(--page-x) calc(0.65rem + env(safe-area-inset-bottom));
+            background: rgba(255, 255, 255, 0.97);
+            box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.12);
+            transform: translateY(110%);
+            transition: transform 0.25s ease;
+        }
+
+        .pdp-bar.is-visible {
+            transform: none;
+        }
+
+        .pdp-bar-price {
+            flex: 1 1 auto;
+            min-width: 0;
+            line-height: 1.2;
+        }
+
+        .pdp-bar-price strong {
+            display: block;
+            font-size: 1.15rem;
+            color: var(--accent-text);
+        }
+
+        .pdp-bar-price span {
+            display: block;
+            font-size: 0.75rem;
+            color: var(--muted);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .pdp-bar .btn {
+            flex: 0 0 auto;
+            min-height: 44px;
+            padding-left: 1rem;
+            padding-right: 1rem;
+        }
+
+        /* Room so the bar never covers the footer */
+        .pdp-bar-spacer {
+            height: 76px;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .pdp-bar { transition: none; }
+    }
+</style>
 {% endblock %}
 
 {% block content %}
-<div class="container">
-    <p style="font-size:0.88rem; color:var(--muted); margin-bottom:1rem;">
-        <a href="{% url 'website:home' %}">Home</a> ›
-        <a href="{% url 'website:food_products' %}">Products</a>
-        {% if product.category %}
-            › <a href="{{ product.category.get_absolute_url }}">{{ product.category.name }}</a>
-        {% endif %}
-        {% if product.subcategory %}
-            › <a href="{{ product.subcategory.get_absolute_url }}">{{ product.subcategory.name }}</a>
-        {% endif %}
-        › {{ product.name }}
-    </p>
+<div class="container pdp-wrap">
+    <nav class="pdp-crumbs" aria-label="Breadcrumb">
+        <ol>
+            <li class="is-fixed"><a href="{% url 'website:home' %}">Home</a></li>
+            <li class="is-fixed"><a href="{% url 'website:food_products' %}">Products</a></li>
+            {% if product.category %}
+                <li class="is-flex"><a href="{{ product.category.get_absolute_url }}">{{ product.category.name }}</a></li>
+            {% endif %}
+            {% if product.subcategory %}
+                <li class="is-flex"><a href="{{ product.subcategory.get_absolute_url }}">{{ product.subcategory.name }}</a></li>
+            {% endif %}
+            <li class="is-current"><span aria-current="page" title="{{ product.name }}">{{ product.name }}</span></li>
+        </ol>
+    </nav>
 
     <div class="detail-section">
         <div class="detail-grid">
@@ -106,23 +350,39 @@
 
             <!-- ============ BUY BOX ============ -->
             <div class="pdp-buy">
+                {% if product.category %}
+                    <div class="pdp-chips">
+                        <a class="pdp-chip" href="{{ product.category.get_absolute_url }}">{{ product.category.icon }} {{ product.category.name }}</a>
+                        {% if product.subcategory %}
+                            <a class="pdp-chip" href="{{ product.subcategory.get_absolute_url }}">{{ product.subcategory.name }}</a>
+                        {% endif %}
+                    </div>
+                {% endif %}
 
                 <h1 class="pdp-title">{{ product.name }}</h1>
 
                 {% if product.short_description %}
                     <p class="pdp-lead">{{ product.short_description }}</p>
                 {% endif %}
+
                 {% if selected_variant %}
-                    <div class="pdp-price">
-                        <span class="pdp-price-now" data-pdp-price>₹{{ selected_variant.price|inr }}</span>
-                        <span class="pdp-price-was" data-pdp-mrp>{% if selected_variant.discount_percent %}₹{{ selected_variant.mrp|inr }}{% endif %}</span>
-                        <span class="pdp-price-save" data-pdp-save
-                              {% if not selected_variant.discount_percent %}hidden{% endif %}>{% if selected_variant.discount_percent %}Save ₹{{ selected_variant.savings|inr }} ({{ selected_variant.discount_percent }}% off){% endif %}</span>
-                    </div>
-                    <div class="pdp-price-meta">
-                        <span data-pdp-pack>{{ selected_variant.label }} pack</span>
-                        <span data-pdp-rate>{% if selected_variant.unit_rate %}· ₹{{ selected_variant.unit_rate|inr }}{{ selected_variant.unit_rate_label }}{% endif %}</span>
-                        <span class="pdp-tax">Inclusive of all taxes</span>
+                    <div class="pdp-price-card">
+                        <div class="pdp-price">
+                            <span class="pdp-price-now" data-pdp-price>₹{{ selected_variant.price|inr }}</span>
+                            <span class="pdp-price-was" data-pdp-mrp>{% if selected_variant.discount_percent %}₹{{ selected_variant.mrp|inr }}{% endif %}</span>
+                            <span class="pdp-price-save" data-pdp-save
+                                  {% if not selected_variant.discount_percent %}hidden{% endif %}>{% if selected_variant.discount_percent %}Save ₹{{ selected_variant.savings|inr }} ({{ selected_variant.discount_percent }}% off){% endif %}</span>
+                        </div>
+                        <div class="pdp-price-meta">
+                            <span data-pdp-pack>{{ selected_variant.label }} pack</span>
+                            <span data-pdp-rate>{% if selected_variant.unit_rate %}· ₹{{ selected_variant.unit_rate|inr }}{{ selected_variant.unit_rate_label }}{% endif %}</span>
+                            <span class="pdp-tax">Inclusive of all taxes</span>
+                        </div>
+                        {% if product.in_stock %}
+                            <span class="pdp-stock">● In stock</span>
+                        {% else %}
+                            <span class="pdp-stock is-out">● Out of stock</span>
+                        {% endif %}
                     </div>
                 {% endif %}
 
@@ -171,13 +431,13 @@
                         </div>
 
                         {% if product.in_stock %}
-                            <div class="pdp-actions">
+                            <div class="pdp-actions" data-pdp-actions>
                                 <span class="qty-stepper">
                                     <button type="button" data-step="down" aria-label="Decrease quantity">−</button>
                                     <input type="number" name="quantity" value="1" min="1" max="99" aria-label="Quantity">
                                     <button type="button" data-step="up" aria-label="Increase quantity">+</button>
                                 </span>
-                                <button type="submit" class="btn pdp-add">Add to Cart</button>
+                                <button type="submit" class="btn pdp-add">🛒 Add to Cart</button>
                                 <button type="submit" name="buy_now" value="1" class="btn btn-success pdp-buynow">
                                     Buy Now
                                 </button>
@@ -298,7 +558,23 @@
             </div>
         </div>
     {% endif %}
+
+    {% if variants and product.in_stock %}
+        <div class="pdp-bar-spacer" aria-hidden="true"></div>
+    {% endif %}
 </div>
+
+{% if variants and product.in_stock %}
+    <!-- Mobile: price and buttons follow you once the main ones scroll away -->
+    <div class="pdp-bar" data-pdp-bar aria-hidden="true">
+        <div class="pdp-bar-price">
+            <strong data-pdp-price>₹{{ selected_variant.price|inr }}</strong>
+            <span data-pdp-pack>{{ selected_variant.label }} pack</span>
+        </div>
+        <button type="submit" form="buy-form" class="btn" tabindex="-1">🛒 Add</button>
+        <button type="submit" form="buy-form" name="buy_now" value="1" class="btn btn-success" tabindex="-1">Buy Now</button>
+    </div>
+{% endif %}
 
 <script>
     // Product information tabs. Progressive enhancement: the markup ships
@@ -338,14 +614,15 @@
         select(tabs[0]);
     })();
 
-    // Selecting a pack size updates the headline price above the picker
+    // Selecting a pack size updates the headline price (and the mobile bar)
     (function () {
         var radios = document.querySelectorAll('#buy-form input[name="variant"]');
         if (!radios.length) return;
 
         var set = function (sel, value) {
-            var el = document.querySelector(sel);
-            if (el) el.textContent = value || '';
+            Array.prototype.forEach.call(document.querySelectorAll(sel), function (el) {
+                el.textContent = value || '';
+            });
         };
 
         radios.forEach(function (radio) {
@@ -364,6 +641,25 @@
                 }
             });
         });
+    })();
+
+    // Mobile bar shows only while the real buttons are off screen
+    (function () {
+        var bar = document.querySelector('[data-pdp-bar]');
+        var actions = document.querySelector('[data-pdp-actions]');
+        if (!bar || !actions || !('IntersectionObserver' in window)) return;
+
+        new IntersectionObserver(function (entries) {
+            var hidden = !entries[0].isIntersecting;
+            // Only once scrolled past them -- not before reaching them
+            var past = entries[0].boundingClientRect.top < 0;
+            var show = hidden && past;
+            bar.classList.toggle('is-visible', show);
+            bar.setAttribute('aria-hidden', show ? 'false' : 'true');
+            Array.prototype.forEach.call(bar.querySelectorAll('button'), function (b) {
+                b.tabIndex = show ? 0 : -1;
+            });
+        }).observe(actions);
     })();
 
     // Gallery: the images themselves slide. The track is a native scroll-snap

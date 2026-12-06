@@ -3,143 +3,236 @@
 {% block title %}Home Banner - Dashboard{% endblock %}
 
 {% block content %}
+<style>
+    .bl-summary {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-top: 0.5rem;
+    }
+
+    .bl-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.25rem 0.7rem;
+        border-radius: 999px;
+        background: var(--light);
+        color: var(--dark);
+        font-size: 0.82rem;
+        font-weight: 600;
+    }
+
+    .bl-chip.is-live {
+        background: #e3f1e4;
+        color: var(--green-dark);
+    }
+
+    .bl-table td {
+        vertical-align: middle;
+    }
+
+    .bl-thumb {
+        position: relative;
+        display: block;
+        width: 128px;
+        aspect-ratio: 16 / 9;
+        border-radius: 6px;
+        overflow: hidden;
+        background: #000;
+    }
+
+    .bl-thumb img,
+    .bl-thumb video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+
+    .bl-thumb-badge {
+        position: absolute;
+        left: 6px;
+        bottom: 6px;
+        padding: 0.1rem 0.45rem;
+        border-radius: 4px;
+        background: rgba(0,0,0,0.65);
+        color: white;
+        font-size: 0.72rem;
+        font-weight: 600;
+    }
+
+    .bl-caption strong {
+        display: block;
+        color: var(--dark);
+        overflow-wrap: anywhere;
+    }
+
+    .bl-caption span {
+        font-size: 0.85rem;
+        color: var(--muted);
+        overflow-wrap: anywhere;
+    }
+
+    .bl-type {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.2rem 0.6rem;
+        border-radius: 999px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        white-space: nowrap;
+        background: var(--light);
+        color: var(--dark);
+    }
+
+    .bl-type.is-video {
+        background: #fdf1d6;
+        color: var(--accent-text);
+    }
+
+    .bl-muted {
+        color: var(--muted);
+    }
+
+    .bl-status {
+        margin: 0;
+    }
+
+    .bl-status .btn {
+        white-space: nowrap;
+    }
+
+    .bl-status .is-off {
+        background: #95a5a6;
+    }
+
+    .bl-status .is-off:hover {
+        background: #7f8c8d;
+    }
+
+    /* Mobile: each banner becomes a card with a full-width preview on top */
+    @media (max-width: 640px) {
+        .bl-table td.bl-preview-cell {
+            display: block;
+            padding: 0.25rem 0 0.75rem;
+        }
+
+        .bl-table td.bl-preview-cell::before,
+        .bl-table td.bl-caption-cell::before {
+            display: none;
+        }
+
+        .bl-thumb {
+            width: 100%;
+            border-radius: 8px;
+        }
+
+        .bl-table td.bl-caption-cell {
+            display: block;
+            text-align: left;
+            padding-top: 0;
+        }
+
+        .bl-caption strong {
+            font-size: 1.05rem;
+        }
+
+        .bl-table td .action-buttons {
+            flex: 1;
+        }
+
+        .bl-table td .action-buttons .btn {
+            flex: 1;
+        }
+    }
+</style>
+
 <div class="page-header">
-    <h1 class="page-title">🖼️ Home Banner</h1>
+    <div>
+        <h1 class="page-title">🖼️ Home Banner</h1>
+        {% if banners %}
+            <div class="bl-summary">
+                <span class="bl-chip is-live">● {{ live_count }} live on <a href="{% url 'website:home' %}" target="_blank" rel="noopener" style="color:inherit;">home page</a></span>
+                <span class="bl-chip">{{ banners|length }} total</span>
+            </div>
+        {% endif %}
+    </div>
     <a href="{% url 'dashboard:banner_add' %}" class="btn">+ Upload Photo / Video</a>
 </div>
 
-<div class="panel" style="margin-bottom: 1.5rem;">
-    <p style="color: #7f8c8d;">
-        Whatever is switched <strong>ON</strong> here shows on the
-        <a href="{% url 'website:home' %}" target="_blank" rel="noopener">home page</a>,
-        right under the header.
-    </p>
-    <ul style="color: #7f8c8d; margin: 0.75rem 0 0 1.2rem;">
-        <li>Turn on <strong>one</strong> photo → that photo alone is shown.</li>
-        <li>Turn on <strong>three</strong> photos → they rotate, each holding for its own
-            seconds setting (5 by default).</li>
-        <li>Turn on a <strong>video</strong> → it plays; the slideshow waits until the clip
-            finishes before moving on. A video on its own loops forever.</li>
-        <li>Turn everything off → the plain purple welcome banner comes back.</li>
-    </ul>
-    <p style="margin-top: 0.75rem;">
-        <strong>{{ live_count }}</strong> item{{ live_count|pluralize }} currently showing on the home page.
-    </p>
-</div>
-
-{% if photos or videos %}
-    {% if photos %}
-        <h2 style="font-size: 1.15rem; color: var(--dark); margin-bottom: 1rem;">📷 Photos</h2>
-        <div class="table-container" style="margin-bottom: 2rem;">
-            <table>
-                <thead>
+{% if banners %}
+    <div class="table-container">
+        <table class="bl-table">
+            <thead>
+                <tr>
+                    <th>Preview</th>
+                    <th>Caption</th>
+                    <th>Type</th>
+                    <th>Seconds</th>
+                    <th>Order</th>
+                    <th>On home page</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for banner in banners %}
                     <tr>
-                        <th>Preview</th><th>Caption</th><th>Seconds</th>
-                        <th>Order</th><th>On home page</th><th>Actions</th>
+                        <td class="bl-preview-cell" data-label="Preview">
+                            <span class="bl-thumb">
+                                {% if banner.is_video %}
+                                    <video src="{{ banner.file.url }}#t=0.5" muted preload="metadata" playsinline></video>
+                                    <span class="bl-thumb-badge">▶ Video</span>
+                                {% else %}
+                                    <img src="{{ banner.file.url }}" alt="{{ banner.title }}" loading="lazy">
+                                {% endif %}
+                            </span>
+                        </td>
+                        <td class="bl-caption-cell" data-label="Caption">
+                            <div class="bl-caption">
+                                {% if banner.title %}<strong>{{ banner.title }}</strong>{% endif %}
+                                <span>{{ banner.subtitle|default:"No overlay text" }}</span>
+                            </div>
+                        </td>
+                        <td data-label="Type">
+                            {% if banner.is_video %}
+                                <span class="bl-type is-video">🎬 Video</span>
+                            {% else %}
+                                <span class="bl-type">📷 Photo</span>
+                            {% endif %}
+                        </td>
+                        <td data-label="Seconds">
+                            {% if banner.is_video %}<span class="bl-muted">Full clip</span>{% else %}{{ banner.duration_seconds }}s{% endif %}
+                        </td>
+                        <td data-label="Order">{{ banner.display_order }}</td>
+                        <td data-label="On home page">
+                            <form method="post" class="bl-status">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="toggle">
+                                <input type="hidden" name="banner_id" value="{{ banner.pk }}">
+                                {% if banner.is_active %}
+                                    <button type="submit" class="btn btn-success btn-small" title="Click to hide">✔ Showing</button>
+                                {% else %}
+                                    <button type="submit" class="btn btn-secondary btn-small is-off" title="Click to show">Hidden</button>
+                                {% endif %}
+                            </form>
+                        </td>
+                        <td data-label="Actions">
+                            <div class="action-buttons">
+                                <a href="{% url 'dashboard:banner_edit' banner.pk %}" class="btn btn-secondary btn-small">Edit</a>
+                                <a href="{% url 'dashboard:banner_delete' banner.pk %}" class="btn btn-danger btn-small">Delete</a>
+                            </div>
+                        </td>
                     </tr>
-                </thead>
-                <tbody>
-                    {% for banner in photos %}
-                        <tr>
-                            <td class="image-cell" data-label="Preview">
-                                <img src="{{ banner.file.url }}" alt="{{ banner.title }}">
-                            </td>
-                            <td data-label="Caption">
-                                {% if banner.title %}<strong>{{ banner.title }}</strong><br>{% endif %}
-                                <span style="font-size: 0.85rem; color: #7f8c8d;">
-                                    {{ banner.subtitle|default:"No overlay text" }}
-                                </span>
-                            </td>
-                            <td data-label="Seconds">{{ banner.duration_seconds }}s</td>
-                            <td data-label="Order">{{ banner.display_order }}</td>
-                            <td data-label="On home page">
-                                <form method="post">
-                                    {% csrf_token %}
-                                    <input type="hidden" name="action" value="toggle">
-                                    <input type="hidden" name="banner_id" value="{{ banner.pk }}">
-                                    {% if banner.is_active %}
-                                        <button type="submit" class="btn btn-success btn-small">✔ Showing</button>
-                                    {% else %}
-                                        <button type="submit" class="btn btn-secondary btn-small"
-                                                style="background:#95a5a6;">Hidden</button>
-                                    {% endif %}
-                                </form>
-                            </td>
-                            <td data-label="Actions">
-                                <div class="action-buttons">
-                                    <a href="{% url 'dashboard:banner_edit' banner.pk %}" class="btn btn-secondary btn-small">Edit</a>
-                                    <a href="{% url 'dashboard:banner_delete' banner.pk %}" class="btn btn-danger btn-small">Delete</a>
-                                </div>
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    {% endif %}
-
-    {% if videos %}
-        <h2 style="font-size: 1.15rem; color: var(--dark); margin-bottom: 1rem;">🎬 Videos</h2>
-        <div class="table-container">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Preview</th><th>Caption</th><th>File</th>
-                        <th>Order</th><th>On home page</th><th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for banner in videos %}
-                        <tr>
-                            <td class="image-cell" data-label="Preview">
-                                <video src="{{ banner.file.url }}" muted preload="metadata"
-                                       style="width:120px; height:68px; object-fit:cover; border-radius:4px; background:#000;"
-                                       controls></video>
-                            </td>
-                            <td data-label="Caption">
-                                {% if banner.title %}<strong>{{ banner.title }}</strong><br>{% endif %}
-                                <span style="font-size: 0.85rem; color: #7f8c8d;">
-                                    {{ banner.subtitle|default:"No overlay text" }}
-                                </span>
-                            </td>
-                            <td data-label="File">
-                                <span style="font-size: 0.85rem; color: #7f8c8d; word-break: break-all;">
-                                    {{ banner.file.name }}
-                                </span>
-                            </td>
-                            <td data-label="Order">{{ banner.display_order }}</td>
-                            <td data-label="On home page">
-                                <form method="post">
-                                    {% csrf_token %}
-                                    <input type="hidden" name="action" value="toggle">
-                                    <input type="hidden" name="banner_id" value="{{ banner.pk }}">
-                                    {% if banner.is_active %}
-                                        <button type="submit" class="btn btn-success btn-small">✔ Showing</button>
-                                    {% else %}
-                                        <button type="submit" class="btn btn-secondary btn-small"
-                                                style="background:#95a5a6;">Hidden</button>
-                                    {% endif %}
-                                </form>
-                            </td>
-                            <td data-label="Actions">
-                                <div class="action-buttons">
-                                    <a href="{% url 'dashboard:banner_edit' banner.pk %}" class="btn btn-secondary btn-small">Edit</a>
-                                    <a href="{% url 'dashboard:banner_delete' banner.pk %}" class="btn btn-danger btn-small">Delete</a>
-                                </div>
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 {% else %}
     <div class="empty-state">
         <p style="font-size: 1.2rem; margin-bottom: 0.5rem;">🖼️ Nothing uploaded yet</p>
-        <p style="margin-bottom: 1.5rem;">
-            Upload the photos and videos you want under the header on the home page,
-            then switch on the ones to show.
-        </p>
+        <p style="margin-bottom: 1.5rem;">Upload a photo or video to show under the header on the home page.</p>
         <a href="{% url 'dashboard:banner_add' %}" class="btn">Upload Your First Photo / Video</a>
     </div>
 {% endif %}

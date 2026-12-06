@@ -1,0 +1,64 @@
+{# Date range calendar (flatpickr) for a "#f-dates" text field that fills the #}
+{# hidden "#f-from" / "#f-to" inputs. Include once, after the field.        #}
+<style>
+    /* Optional bar: <form class="date-filter"> with .filter-dates + buttons */
+    .date-filter { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-end; }
+    .date-filter .filter-dates { flex: 0 1 340px; min-width: 0; }
+    .date-filter label { font-size: 0.75rem; color: var(--muted); margin-bottom: 0.35rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .date-filter .btn { padding-top: 0.7rem; padding-bottom: 0.7rem; }
+    @media (max-width: 640px) {
+        .date-filter .filter-dates { flex: 1 1 100%; }
+        .date-filter .btn { flex: 1 1 0; }
+    }
+
+    .date-field { position: relative; }
+    .date-field input { padding: 0.65rem 2.2rem 0.65rem 0.75rem; cursor: pointer; background: #fff; }
+    .date-field .date-icon { position: absolute; right: 0.7rem; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--muted); }
+    .flatpickr-calendar { font-family: inherit; box-shadow: 0 8px 24px rgba(0,0,0,0.15); border-radius: 8px; overflow: hidden; }
+    .flatpickr-calendar.arrowTop::before, .flatpickr-calendar.arrowTop::after { display: none; }
+    .flatpickr-months { background: var(--dark); padding: 0.25rem 0; }
+    .flatpickr-months .flatpickr-month,
+    .flatpickr-current-month .flatpickr-monthDropdown-months,
+    .flatpickr-current-month input.cur-year { color: #fff; fill: #fff; font-weight: 600; }
+    .flatpickr-current-month .flatpickr-monthDropdown-months { background: var(--dark); }
+    .flatpickr-current-month .flatpickr-monthDropdown-months option { background: #fff; color: #222; }
+    .flatpickr-months .flatpickr-prev-month, .flatpickr-months .flatpickr-next-month { color: #fff; fill: #fff; top: 0.25rem; }
+    .flatpickr-months .flatpickr-prev-month:hover svg, .flatpickr-months .flatpickr-next-month:hover svg { fill: var(--accent-light); }
+    span.flatpickr-weekday { color: var(--dark); font-weight: 600; }
+    .flatpickr-day.today { border-color: var(--muted); }
+    .flatpickr-day.selected, .flatpickr-day.startRange, .flatpickr-day.endRange,
+    .flatpickr-day.selected:hover, .flatpickr-day.startRange:hover, .flatpickr-day.endRange:hover {
+        background: var(--accent); border-color: var(--accent); color: var(--on-accent);
+    }
+    .flatpickr-day.inRange { background: #fdf1d6; border-color: #fdf1d6; box-shadow: -5px 0 0 #fdf1d6, 5px 0 0 #fdf1d6; }
+</style>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
+<script>
+    (function () {
+        var from = document.getElementById('f-from');
+        var to = document.getElementById('f-to');
+        if (!window.flatpickr || !from || !to) return;  // CDN blocked: the URL filter still works
+
+        flatpickr('#f-dates', {
+            mode: 'range',
+            dateFormat: 'd M Y',
+            monthSelectorType: 'dropdown',
+            disableMobile: true,  // same calendar on phones instead of the native picker
+            locale: { rangeSeparator: ' → ' },
+            defaultDate: [from.value, to.value].filter(Boolean)
+                .map(function (value) { return new Date(value + 'T00:00'); }),
+            onChange: function (dates, _, picker) {
+                from.value = dates[0] ? picker.formatDate(dates[0], 'Y-m-d') : '';
+                to.value = dates[1] ? picker.formatDate(dates[1], 'Y-m-d') : '';
+            },
+            // One click then close = a single day
+            onClose: function (dates, _, picker) {
+                if (dates.length === 1) {
+                    to.value = from.value;
+                    picker.setDate([dates[0], dates[0]], false);
+                }
+            },
+        });
+    })();
+</script>

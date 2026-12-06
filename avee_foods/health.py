@@ -42,6 +42,9 @@ def healthz(request):
             "db_ok": engine not in ("sqlite3", "dummy", ""),
             "allowed_hosts": settings.ALLOWED_HOSTS,
             "media_root": str(settings.MEDIA_ROOT),
+            # "console" means EMAIL_HOST_PASSWORD is missing: no mail goes out.
+            "email_password_set": bool(settings.EMAIL_HOST_PASSWORD),
+            "email_backend": settings.EMAIL_BACKEND.rsplit(".", 2)[-2],
             "host_env": {
                 v: bool(os.environ.get(v))
                 for v in ("VERCEL", "VERCEL_URL", "RENDER", "RENDER_EXTERNAL_HOSTNAME")

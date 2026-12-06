@@ -1,47 +1,67 @@
 {% load static %}
 <aside class="sidebar" id="sidebar">
     <div class="sidebar-header">
-        <span class="sidebar-brand">
-            <img src="{% static 'img/logo-192.png' %}" alt="" width="192" height="192">
-            <span>Avee Dashboard</span>
-        </span>
+        <a class="sidebar-brand" href="{% url 'dashboard:home' %}" title="Avee Foods Dashboard">
+            <img src="{% static 'img/logo-192.png' %}" alt="Avee Foods logo" width="192" height="192">
+            <span class="sidebar-brand-text">
+                <span class="brand-name"><span class="brand">Avee</span> Foods</span>
+            </span>
+        </a>
         <button class="sidebar-close" id="sidebar-close" type="button" aria-label="Close menu">&times;</button>
     </div>
 
     <div class="sidebar-content">
         <nav>
             <ul>
-                <li><a href="{% url 'dashboard:home' %}">📈 Dashboard</a></li>
+                <li><a href="{% url 'dashboard:home' %}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+                    <span class="nav-label">Dashboard</span></a></li>
 
-                <li><span class="sidebar-section-title">🖼️ Home Banner</span></li>
-                <li><a href="{% url 'dashboard:banners_list' %}">Photos &amp; Videos</a></li>
+                <li><span class="sidebar-section-title">Home Banner</span></li>
+                <li><a href="{% url 'dashboard:banners_list' %}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+                    <span class="nav-label">Photos &amp; Videos</span></a></li>
 
                 {# Catalog levels in the order you fill them in #}
-                <li><span class="sidebar-section-title">🗂️ Categories</span></li>
-                <li><a href="{% url 'dashboard:categories_list' %}">All Categories</a></li>
-                <li><a href="{% url 'dashboard:subcategories_list' %}">Subcategories</a></li>
+                <li><span class="sidebar-section-title">Products</span></li>
+                {# "Add" links open the list with its pop-up form already showing #}
+                <li><a href="{% url 'dashboard:category_add' %}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M12 10v6M9 13h6"/></svg>
+                    <span class="nav-label">Add Category</span></a></li>
+                <li><a href="{% url 'dashboard:subcategories_list' %}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+                    <span class="nav-label">Subcategory</span></a></li>
+                <li><a href="{% url 'dashboard:product_add' %}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96 12 12.01l8.73-5.05"/><path d="M12 22.08V12"/></svg>
+                    <span class="nav-label">Add Product</span></a></li>
+                <li><a href="{% url 'dashboard:combos_list' %}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C9 3 12 8 12 8s3-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>
+                    <span class="nav-label">Combos</span></a></li>
 
-                <li><span class="sidebar-section-title">🧾 Orders</span></li>
-                <li><a href="{% url 'dashboard:orders_list' %}">All Orders</a></li>
-                <li><a href="{% url 'dashboard:orders_list' %}?status=open">Open Orders</a></li>
-                <li><a href="{% url 'dashboard:orders_list' %}?payment=awaiting_verification">Verify Payments</a></li>
+                <li><span class="sidebar-section-title">Orders</span></li>
+                <li><a href="{% url 'dashboard:orders_list' %}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/></svg>
+                    <span class="nav-label">Orders</span></a></li>
+                {# Open / delivered / to-verify are filter tiles on the Orders page itself #}
+                <li><a href="{% url 'dashboard:orders_list' %}?payment=awaiting_verification">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                    <span class="nav-label">Verify Payments</span></a></li>
+                <li><a href="{% url 'dashboard:batches_list' %}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"/><path d="m7 16.5-4.74-2.85M7 16.5l5-3M7 16.5v5.17"/><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"/><path d="m17 16.5-5-3M17 16.5l4.74-2.85M17 16.5v5.17"/><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"/><path d="M12 8 7.26 5.15M12 8l4.74-2.85M12 13.5V8"/></svg>
+                    <span class="nav-label">Batches</span></a></li>
+                <li><a href="{% url 'dashboard:batch_add' %}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/></svg>
+                    <span class="nav-label">Create Batch</span></a></li>
 
-                <li><span class="sidebar-section-title">🍶 Products</span></li>
-                <li><a href="{% url 'dashboard:products_list' %}">All Products</a></li>
-                <li><a href="{% url 'dashboard:product_add' %}">+ Add Product</a></li>
-                <li><a href="{% url 'dashboard:stock_list' %}">Stock &amp; Pack Sizes</a></li>
+                <li><span class="sidebar-section-title">Farm to Home</span></li>
+                <li><a href="{% url 'dashboard:stages_list' %}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
+                    <span class="nav-label">Process Stages</span></a></li>
 
-                <li><span class="sidebar-section-title">🌾 Farm to Home</span></li>
-                <li><a href="{% url 'dashboard:stages_list' %}">Process Stages</a></li>
-                <li><a href="{% url 'dashboard:stage_add' %}">+ Add Stage</a></li>
-
-                <li><span class="sidebar-section-title">🎁 Combos</span></li>
-                <li><a href="{% url 'dashboard:combos_list' %}">All Combos</a></li>
-                <li><a href="{% url 'dashboard:combo_add' %}">+ Add Combo</a></li>
-
-                <li><span class="sidebar-section-title">📸 Gallery</span></li>
-                <li><a href="{% url 'dashboard:gallery_list' %}">All Images</a></li>
-                <li><a href="{% url 'dashboard:gallery_add' %}">+ Upload Image</a></li>
+                <li><span class="sidebar-section-title">Gallery</span></li>
+                <li><a href="{% url 'dashboard:gallery_list' %}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+                    <span class="nav-label">All Images</span></a></li>
             </ul>
         </nav>
     </div>

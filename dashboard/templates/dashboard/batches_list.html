@@ -1,0 +1,108 @@
+{% extends 'dashboard/base.html' %}
+
+{% block title %}Batches - Dashboard{% endblock %}
+
+{% block content %}
+<style>
+    .batch-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid var(--border); margin-bottom: 1.5rem; }
+    .batch-tabs a {
+        padding: 0.7rem 1rem; color: var(--muted); text-decoration: none; font-weight: 600;
+        border-bottom: 3px solid transparent; margin-bottom: -1px; display: inline-flex; gap: 0.5rem; align-items: center;
+    }
+    .batch-tabs a.active { color: var(--dark); border-bottom-color: var(--accent); }
+    .batch-tabs .count { background: var(--light); border-radius: 999px; padding: 0.05rem 0.55rem; font-size: 0.8rem; }
+
+    .batch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 1.25rem; }
+    .batch-card {
+        display: flex; flex-direction: column; gap: 0.75rem; background: white; color: inherit; text-decoration: none;
+        border: 1px solid var(--border); border-radius: 12px; padding: 1.1rem 1.25rem;
+        transition: box-shadow 0.2s, transform 0.2s, border-color 0.2s;
+    }
+    .batch-card:hover { box-shadow: 0 6px 18px rgba(0,0,0,0.08); transform: translateY(-2px); border-color: var(--accent); }
+    .batch-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; }
+    .batch-card-number { font-size: 1.35rem; font-weight: 800; color: var(--dark); line-height: 1.2; }
+    .batch-card-type { font-size: 0.85rem; color: var(--muted); }
+    .batch-card-note { font-size: 0.9rem; color: var(--dark); }
+    .batch-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .batch-chip { border: 1px solid var(--border); border-radius: 6px; padding: 0.2rem 0.6rem; font-size: 0.85rem; font-weight: 600; }
+    .batch-card-foot {
+        display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.25rem 0.75rem;
+        font-size: 0.78rem; color: var(--muted); border-top: 1px dashed var(--border); padding-top: 0.6rem; margin-top: auto;
+    }
+</style>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Batches</h1>
+        <p class="small-muted">
+            {{ counts.open }} open · {{ counts.closed }} closed · {{ counts.completed }} completed.
+            Paid orders join the open batch automatically; it closes at {{ max_units }} units or after 1 hour.
+        </p>
+    </div>
+    <a href="{% url 'dashboard:batch_add' %}" class="btn">+ Create Batch</a>
+</div>
+
+<div class="panel" style="margin-bottom: 1.5rem;">
+    <form method="get" class="date-filter">
+        {% if selected_tab %}<input type="hidden" name="tab" value="{{ selected_tab }}">{% endif %}
+        <div class="filter-dates">
+            <label for="f-dates">Start date → End date</label>
+            <div class="date-field">
+                <input type="text" id="f-dates" placeholder="Pick date or range…" autocomplete="off">
+                <svg class="date-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+            </div>
+            <input type="hidden" name="from" id="f-from" value="{{ date_from|date:'Y-m-d' }}">
+            <input type="hidden" name="to" id="f-to" value="{{ date_to|date:'Y-m-d' }}">
+        </div>
+        <button type="submit" class="btn">Apply</button>
+        {% if date_query %}
+            <a href="?{% if selected_tab %}tab={{ selected_tab }}{% endif %}" class="btn btn-secondary">Clear</a>
+        {% endif %}
+    </form>
+</div>
+
+<nav class="batch-tabs">
+    <a href="?{{ date_query }}" class="{% if not selected_tab %}active{% endif %}">All <span class="count">{{ counts.all }}</span></a>
+    <a href="?tab=open{% if date_query %}&{{ date_query }}{% endif %}" class="{% if selected_tab == 'open' %}active{% endif %}">Open Batches <span class="count">{{ counts.open }}</span></a>
+    <a href="?tab=closed{% if date_query %}&{{ date_query }}{% endif %}" class="{% if selected_tab == 'closed' %}active{% endif %}">Closed Batches <span class="count">{{ counts.closed }}</span></a>
+    <a href="?tab=completed{% if date_query %}&{{ date_query }}{% endif %}" class="{% if selected_tab == 'completed' %}active{% endif %}">Completed <span class="count">{{ counts.completed }}</span></a>
+</nav>
+
+{% if batches %}
+    <div class="batch-grid">
+        {% for batch in batches %}
+            <a href="{% url 'dashboard:batch_detail' batch.batch_number %}" class="batch-card">
+                <div class="batch-card-top">
+                    <div>
+                        <div class="batch-card-number">{{ batch.name }}</div>
+                        <div class="batch-card-type">
+                            {% if batch.is_manual %}Manual{% else %}Auto{% endif %} batch ·
+                            {% if batch.is_open %}<span class="pill pill-success">Open</span>{% else %}Closed{% endif %}
+                        </div>
+                    </div>
+                    <span class="stage-pill stage-{{ batch.stage }}">{{ batch.get_stage_display }}</span>
+                </div>
+
+                {% if batch.note %}<div class="batch-card-note">{{ batch.note }}</div>{% endif %}
+
+                <div class="batch-chips">
+                    <span class="batch-chip">📦 {{ batch.unit_count|default:0 }}{% if not batch.is_manual %} / {{ max_units }}{% endif %} QTY</span>
+                    <span class="batch-chip">🧾 {{ batch.order_count }} order{{ batch.order_count|pluralize }}</span>
+                </div>
+
+                <div class="batch-card-foot">
+                    <span>By: {% if batch.created_by %}{{ batch.created_by.email|default:batch.created_by.username }}{% else %}Auto{% endif %}</span>
+                    <span>At: {{ batch.created_at|date:"d M, g:i A" }}</span>
+                </div>
+            </a>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="empty-state">
+        <p style="font-size: 1.2rem; margin-bottom: 0.5rem;">No batches here</p>
+        <p>A batch opens on its own as soon as the next order is paid.</p>
+    </div>
+{% endif %}
+
+{% include 'dashboard/date_range_picker.html' %}
+{% endblock %}

@@ -49,6 +49,12 @@ urlpatterns = [
     path('orders/<str:order_number>/', views.order_detail, name='order_detail'),
     path('orders/<str:order_number>/invoice/', views.order_invoice, name='order_invoice'),
 
+    # Batch URLs (paid orders grouped for packing)
+    path('batches/', views.batches_list, name='batches_list'),
+    path('batches/add/', views.batch_add, name='batch_add'),
+    path('batches/<str:batch_number>/', views.batch_detail, name='batch_detail'),
+    path('batches/<str:batch_number>/labels/', views.batch_labels, name='batch_labels'),
+
     # Combo URLs
     path('combos/', views.combos_list, name='combos_list'),
     path('combos/add/', views.combo_add, name='combo_add'),

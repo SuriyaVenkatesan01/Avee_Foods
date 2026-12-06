@@ -1,0 +1,145 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Labels {{ batch.name }} - Avee Foods</title>
+    <link rel="icon" href="{% static 'img/favicon.ico' %}" sizes="any">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        @page { size: A4; margin: 8mm; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #222;
+            background: #e9e9e9;
+            padding: 1.5rem;
+        }
+
+        .actions { max-width: 210mm; margin: 0 auto 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+        .actions span { color: #555; font-size: 0.9rem; }
+
+        .btn {
+            padding: 0.6rem 1.2rem; background: #e0a106; color: #24301f; border: none; border-radius: 4px;
+            cursor: pointer; text-decoration: none; font-size: 0.95rem; font-family: inherit;
+        }
+        .btn-secondary { background: #3a6b45; color: #fff; }
+
+        /* One A4 sheet (minus the 8mm print margin) holding a 2 x 2 grid */
+        .page {
+            width: 194mm;
+            height: 281mm;
+            margin: 0 auto 1rem;
+            background: #fff;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 4mm;
+            padding: 4mm;
+        }
+
+        .label {
+            border: 1.5px dashed #555;
+            border-radius: 3mm;
+            padding: 4mm;
+            display: flex;
+            flex-direction: column;
+            gap: 2.5mm;
+            overflow: hidden;
+            font-size: 9.5pt;
+            line-height: 1.35;
+        }
+
+        .label-head {
+            display: flex; justify-content: space-between; align-items: center; gap: 2mm;
+            border-bottom: 2px solid #1f4d2b; padding-bottom: 2mm;
+        }
+        .label-head img { width: 11mm; height: 11mm; border-radius: 50%; }
+        .label-head .brand { display: flex; align-items: center; gap: 2mm; font-weight: 800; color: #1f4d2b; font-size: 11pt; }
+        .label-head .ids { text-align: right; font-size: 8pt; color: #555; }
+        .label-head .ids strong { display: block; font-size: 13pt; color: #111; font-family: Consolas, monospace; }
+
+        .party h3 { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.08em; color: #777; margin-bottom: 0.8mm; }
+        .party.to { border: 1px solid #ccc; border-radius: 2mm; padding: 2.5mm; }
+        .party.to .name { font-size: 12.5pt; font-weight: 800; }
+        .party.to .pin { font-size: 12pt; font-weight: 800; letter-spacing: 0.05em; }
+        .party.to .phone { font-weight: 700; }
+        .party.from { font-size: 8.5pt; color: #333; }
+
+        .items { font-size: 8pt; color: #333; border-top: 1px dashed #bbb; padding-top: 1.5mm; }
+        .label-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 2mm; font-size: 8pt; }
+        .cod { background: #111; color: #fff; font-weight: 800; padding: 1mm 2.5mm; border-radius: 1.5mm; font-size: 10pt; }
+        .prepaid { border: 1.5px solid #111; font-weight: 800; padding: 0.7mm 2.5mm; border-radius: 1.5mm; }
+
+        .empty { max-width: 210mm; margin: 2rem auto; background: #fff; padding: 2rem; text-align: center; }
+
+        @media print {
+            body { background: #fff; padding: 0; }
+            .actions { display: none; }
+            .page { box-shadow: none; margin: 0; page-break-after: always; break-after: page; }
+            .page:last-child { page-break-after: auto; break-after: auto; }
+        }
+    </style>
+</head>
+<body>
+    <div class="actions">
+        <button type="button" class="btn" onclick="window.print()">🖨️ Print Labels</button>
+        <a href="{% url 'dashboard:batch_detail' batch.batch_number %}" class="btn btn-secondary">← Back to batch</a>
+        <span>{{ order_count }} label{{ order_count|pluralize }} · {{ pages|length }} A4 page{{ pages|length|pluralize }} (4 per page)</span>
+    </div>
+
+    {% for page in pages %}
+        <div class="page">
+            {% for order in page %}
+                <div class="label">
+                    <div class="label-head">
+                        <div class="brand">
+                            <img src="{% static 'img/logo-192.png' %}" alt="" width="192" height="192">
+                            {{ store.name }}
+                        </div>
+                        <div class="ids">
+                            <strong>{{ order.batch_order_id|default:order.order_number }}</strong>
+                            UQID {{ order.order_number }} · Batch {{ batch.name }}
+                        </div>
+                    </div>
+
+                    <div class="party to">
+                        <h3>To</h3>
+                        <div class="name">{{ order.full_name }}</div>
+                        {{ order.address_line1 }}<br>
+                        {% if order.address_line2 %}{{ order.address_line2 }}<br>{% endif %}
+                        {% if order.landmark %}Near {{ order.landmark }}<br>{% endif %}
+                        {{ order.city }}{% if order.district %}, {{ order.district }}{% endif %}, {{ order.state }}<br>
+                        <span class="pin">PIN {{ order.pincode }}</span><br>
+                        <span class="phone">📞 {{ order.phone }}{% if order.alt_phone %} / {{ order.alt_phone }}{% endif %}</span>
+                    </div>
+
+                    <div class="party from">
+                        <h3>From</h3>
+                        <strong>{{ store.name }}</strong><br>
+                        {{ store.address }}<br>
+                        📞 {{ store.support_phone }}
+                    </div>
+
+                    <div class="items">
+                        {% for item in order.items.all %}{{ item.product_name }} ({{ item.variant_label }}) × {{ item.quantity }}{% if not forloop.last %} · {% endif %}{% endfor %}
+                    </div>
+
+                    <div class="label-foot">
+                        <span>{{ order.placed_at|date:"d M Y" }} · {{ order.total_quantity }} item{{ order.total_quantity|pluralize }}</span>
+                        {% if order.payment_method == 'cod' and not order.is_paid %}
+                            <span class="cod">COD ₹{{ order.total }}</span>
+                        {% else %}
+                            <span class="prepaid">PREPAID</span>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% empty %}
+        <div class="empty">No orders to label in this batch.</div>
+    {% endfor %}
+</body>
+</html>

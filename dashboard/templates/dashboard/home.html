@@ -3,163 +3,307 @@
 {% block title %}Dashboard - Avee Foods{% endblock %}
 
 {% block content %}
-<div class="page-header">
-    <h1 class="page-title">📊 Dashboard</h1>
-    <a href="{% url 'dashboard:orders_list' %}?status=open" class="btn">View open orders</a>
-</div>
+<style>
+    .home { display: flex; flex-direction: column; gap: 1.25rem; }
 
-<!-- ============ SALES ============ -->
-<div class="stats-grid">
-    <div class="stat-card">
-        <div class="stat-number">{{ orders_count }}</div>
-        <div class="stat-label">Total Orders</div>
-        <a href="{% url 'dashboard:orders_list' %}" class="btn btn-small" style="margin-top: 1rem;">View</a>
-    </div>
+    /* ---- welcome banner ---- */
+    .welcome {
+        position: relative; overflow: hidden; border-radius: 14px; color: white;
+        padding: clamp(1.25rem, 3vw, 1.75rem) clamp(1.25rem, 3vw, 2rem);
+        background: linear-gradient(120deg, #1f4d2b 0%, #163a20 78%, #245a32 100%);
+        display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;
+        box-shadow: 0 8px 22px rgba(31, 77, 43, 0.16);
+    }
+    .welcome::after {
+        content: ''; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%;
+        background: radial-gradient(circle, rgba(242,193,78,0.22), transparent 70%);
+    }
+    .period-note { font-size: 0.85rem; color: var(--muted); align-self: center; margin-left: auto; }
+    /* Three equal "today" figures across the banner */
+    .welcome-today { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; position: relative; z-index: 1; width: 100%; }
+    .today-chip {
+        display: flex; align-items: center; gap: 0.9rem; color: white; text-decoration: none;
+        background: rgba(255,255,255,0.08); border: 1px solid rgba(242,193,78,0.28); border-radius: 12px;
+        padding: 0.9rem 1.1rem; transition: background 0.2s, transform 0.2s;
+    }
+    .today-chip:hover { background: rgba(255,255,255,0.15); transform: translateY(-2px); }
+    .chip-icon {
+        flex: 0 0 auto; width: 46px; height: 46px; border-radius: 12px; background: rgba(242,193,78,0.18); color: var(--accent-light);
+        display: flex; align-items: center; justify-content: center; font-size: 1.4rem;
+    }
+    .today-chip strong { display: block; font-size: clamp(1.4rem, 3vw, 1.9rem); line-height: 1.1; color: white; text-shadow: 0 1px 2px rgba(0,0,0,0.15); }
+    .today-chip span span { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.9; }
 
-    <div class="stat-card">
-        <div class="stat-number">{{ open_orders }}</div>
-        <div class="stat-label">To Fulfil</div>
-        <a href="{% url 'dashboard:orders_list' %}?status=open" class="btn btn-small" style="margin-top: 1rem;">View</a>
-    </div>
+    /* ---- KPI cards ---- */
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+    .kpi {
+        position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 0.4rem;
+        padding: 1.1rem 1.2rem; border: 1px solid var(--border); border-top: 4px solid var(--dark);
+        border-radius: 12px; background: #fff; color: var(--ink); text-decoration: none;
+        box-shadow: 0 4px 14px rgba(31,77,43,0.06); transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .kpi:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(31,77,43,0.12); }
+    .kpi::after {
+        content: ''; position: absolute; right: -28px; bottom: -28px; width: 100px; height: 100px; border-radius: 50%;
+        background: rgba(31,77,43,0.04);
+    }
+    .kpi-top { display: flex; justify-content: space-between; align-items: center; color: var(--muted); }
+    .kpi-icon {
+        width: 40px; height: 40px; border-radius: 10px; background: #e8f0e5; color: var(--dark);
+        display: flex; align-items: center; justify-content: center; font-size: 1.25rem;
+    }
+    .kpi-go { font-size: 0.78rem; color: var(--muted); }
+    .kpi-number { color: var(--dark); font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 800; line-height: 1.1; }
+    .kpi-label { color: var(--muted); font-size: 0.88rem; }
+    .kpi-amber { border-top-color: var(--accent); }
+    .kpi-rose { border-top-color: var(--danger); }
+    .kpi-green { border-top-color: var(--green); }
+    .kpi-amber .kpi-icon { background: #fbf1d8; color: var(--accent-text); }
+    .kpi-rose .kpi-icon { background: #f8e9e5; color: var(--danger); }
+    .kpi-green .kpi-icon { background: #e4f1e4; color: var(--green-dark); }
 
-    <div class="stat-card">
-        <div class="stat-number" style="color: #f39c12;">{{ awaiting_payment }}</div>
-        <div class="stat-label">Payments to Verify</div>
-        <a href="{% url 'dashboard:orders_list' %}?payment=awaiting_verification" class="btn btn-small" style="margin-top: 1rem;">Verify</a>
-    </div>
+    /* ---- panels ---- */
+    .home .panel { padding: 1.15rem 1.25rem; margin: 0; }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .panel-head h2 { font-size: 1.05rem; color: var(--dark); }
+    .panel-head a { font-size: 0.85rem; font-weight: 600; color: var(--dark); text-decoration: none; }
+    .panel-head a:hover { text-decoration: underline; }
 
-    <div class="stat-card">
-        <div class="stat-number" style="color: var(--green);">₹{{ revenue|floatformat:0 }}</div>
-        <div class="stat-label">Paid Revenue</div>
-    </div>
-</div>
+    .two-col { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 
-<!-- ============ CATALOG ============ -->
-<div class="stats-grid">
-    <div class="stat-card">
-        <div class="stat-number">{{ categories_count }}</div>
-        <div class="stat-label">Categories</div>
-        <a href="{% url 'dashboard:categories_list' %}" class="btn btn-small" style="margin-top: 1rem;">Manage</a>
-    </div>
+    /* ---- pipeline ---- */
+    .pipe-bar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: var(--light); margin-bottom: 1rem; }
+    .pipe-bar span { height: 100%; }
+    .pipe-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+    .pipe-item {
+        display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.7rem; border-radius: 10px;
+        text-decoration: none; color: var(--dark); border: 1px solid var(--border); transition: background 0.15s;
+    }
+    .pipe-item:hover { background: var(--light); }
+    .pipe-dot { width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 1rem; flex: 0 0 auto; }
+    .pipe-item strong { display: block; font-size: 1.15rem; line-height: 1.1; }
+    .pipe-item small { color: var(--muted); font-size: 0.75rem; }
+    .c-pending { background: #e9e6dc; }
+    .c-confirmed { background: #e3f1e4; }
+    .c-packed { background: #fdf1d6; }
+    .c-shipped { background: #f7e8cb; }
+    .c-out_for_delivery { background: #dff0e8; }
+    .c-delivered { background: #cfeacf; }
+    .bar-pending { background: #b9b39f; }
+    .bar-confirmed { background: #3a6b45; }
+    .bar-packed { background: #b8830a; }
+    .bar-shipped { background: #d99c20; }
+    .bar-out_for_delivery { background: #5f9b75; }
+    .bar-delivered { background: #3fae5a; }
 
-    <div class="stat-card">
-        <div class="stat-number">{{ products_count }}</div>
-        <div class="stat-label">Products</div>
-        <a href="{% url 'dashboard:products_list' %}" class="btn btn-small" style="margin-top: 1rem;">Manage</a>
-    </div>
+    /* ---- catalog tiles ---- */
+    .catalog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+    .cat-tile {
+        display: flex; align-items: center; gap: 0.7rem; padding: 0.75rem; border-radius: 10px;
+        text-decoration: none; color: var(--dark); transition: transform 0.15s;
+    }
+    .cat-tile:hover { transform: translateY(-2px); }
+    .cat-tile .ico { font-size: 1.3rem; width: 38px; height: 38px; border-radius: 9px; background: rgba(255,255,255,0.7); display: flex; align-items: center; justify-content: center; }
+    .cat-tile strong { display: block; font-size: 1.2rem; line-height: 1.1; }
+    .cat-tile small { font-size: 0.78rem; color: var(--muted); }
+    .t-mint { background: #dcf3e3; }
+    .t-sky { background: #edf2e8; }
+    .t-peach { background: #f8eedb; }
+    .t-lilac { background: #f0ede3; }
+    .t-lemon { background: #fbf3d8; }
+    .t-rose { background: #f5ebe5; }
 
-    <div class="stat-card">
-        <div class="stat-number">{{ variants_count }}</div>
-        <div class="stat-label">Pack Sizes</div>
-        <a href="{% url 'dashboard:stock_list' %}" class="btn btn-small" style="margin-top: 1rem;">Stock</a>
-    </div>
+    /* ---- attention ---- */
+    .attention { border-left: 4px solid var(--danger); }
+    .attn-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.55rem 0; border-bottom: 1px dashed var(--border); flex-wrap: wrap; }
+    .attn-row:last-child { border-bottom: none; }
+    .stock-badge { padding: 0.15rem 0.6rem; border-radius: 999px; font-weight: 700; font-size: 0.8rem; }
+    .stock-low { background: #fdf1d6; color: var(--accent-text); }
+    .stock-out { background: #f8e1de; color: var(--danger-dark); }
 
-    <div class="stat-card">
-        <div class="stat-number">{{ stages_count }}</div>
-        <div class="stat-label">Process Stages</div>
-        <a href="{% url 'dashboard:stages_list' %}" class="btn btn-small" style="margin-top: 1rem;">Manage</a>
-    </div>
-</div>
+    /* ---- recent orders ---- */
+    .recent-table td { vertical-align: middle; }
+    .recent-table .uqid { font-family: Consolas, monospace; font-weight: 700; color: var(--dark); text-decoration: none; }
 
-<!-- ============ THINGS THAT NEED ATTENTION ============ -->
-{% if products_without_variants or low_stock %}
-    <div class="panel" style="margin-bottom: 2rem;">
-        <h2 style="margin-bottom: 1rem; color: var(--dark);">⚠️ Needs your attention</h2>
+    @media (max-width: 1100px) {
+        .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .two-col { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+        .kpis { gap: 0.65rem; }
+        .kpi { padding: 0.9rem; }
+        .kpi-icon { width: 34px; height: 34px; font-size: 1.05rem; }
+        .kpi-go { display: none; }
+        .pipe-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .welcome-today { gap: 0.5rem; }
+        .today-chip { flex-direction: column; align-items: flex-start; gap: 0.4rem; padding: 0.7rem; }
+        .chip-icon { width: 34px; height: 34px; font-size: 1.05rem; border-radius: 9px; }
+        .today-chip span span { font-size: 0.66rem; letter-spacing: 0.03em; }
+        .period-note { margin-left: 0; width: 100%; }
+    }
+</style>
 
-        {% if products_without_variants %}
-            <div class="alert alert-error">
-                <strong>{{ products_without_variants }} product(s) have no pack size.</strong>
-                Customers cannot buy them until you add at least one (250 ml, 1 kg, …).
-                <a href="{% url 'dashboard:products_list' %}">Fix now →</a>
+<div class="home">
+    <!-- ============ DATE FILTER ============ -->
+    <section class="panel">
+        <form method="get" class="date-filter">
+            <div class="filter-dates">
+                <label for="f-dates">Start date → End date</label>
+                <div class="date-field">
+                    <input type="text" id="f-dates" placeholder="Pick date or range…" autocomplete="off">
+                    <svg class="date-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                </div>
+                <input type="hidden" name="from" id="f-from" value="{{ date_from|date:'Y-m-d' }}">
+                <input type="hidden" name="to" id="f-to" value="{{ date_to|date:'Y-m-d' }}">
             </div>
-        {% endif %}
+            <button type="submit" class="btn">Filter</button>
+            {% if filtered %}
+                <a href="{% url 'dashboard:home' %}" class="btn btn-secondary">Clear</a>
+            {% endif %}
+        </form>
+    </section>
 
-        {% if low_stock %}
-            <h3 style="margin: 1rem 0 0.5rem; font-size: 1rem;">Low stock pack sizes</h3>
-            <div class="table-container">
-                <table>
+    <!-- ============ PERIOD FIGURES ============ -->
+    {% with q=banner_from|date:'Y-m-d' %}{% with r=banner_to|date:'Y-m-d' %}
+    <section class="welcome">
+        <div class="welcome-today">
+            <a href="{% url 'dashboard:orders_list' %}?from={{ q }}&to={{ r }}" class="today-chip">
+                <span class="chip-icon">🧾</span>
+                <span><strong>{{ banner_orders }}</strong><span>{% if filtered %}Orders{% else %}Today orders{% endif %}</span></span>
+            </a>
+            <a href="{% url 'dashboard:orders_list' %}?payment=paid&from={{ q }}&to={{ r }}" class="today-chip">
+                <span class="chip-icon">💰</span>
+                <span><strong>₹{{ banner_payment|floatformat:0 }}</strong><span>{% if filtered %}Payment{% else %}Today payment{% endif %}</span></span>
+            </a>
+            <a href="{% url 'dashboard:batches_list' %}?from={{ q }}&to={{ r }}" class="today-chip">
+                <span class="chip-icon">📦</span>
+                <span><strong>{{ banner_batches }}</strong><span>{% if filtered %}Batches{% else %}Today batches{% endif %}</span></span>
+            </a>
+        </div>
+    </section>
+    {% endwith %}{% endwith %}
+
+    <!-- ============ KPIs ============ -->
+    <section class="kpis">
+        <a href="{% url 'dashboard:orders_list' %}?{% if range_query %}{{ range_query }}{% endif %}" class="kpi kpi-blue">
+            <div class="kpi-top"><span class="kpi-icon">🧾</span><span class="kpi-go">View →</span></div>
+            <div class="kpi-number">{{ orders_count }}</div>
+            <div class="kpi-label">Total orders</div>
+        </a>
+        <a href="{% url 'dashboard:orders_list' %}?status=open{% if range_query %}&{{ range_query }}{% endif %}" class="kpi kpi-amber">
+            <div class="kpi-top"><span class="kpi-icon">📦</span><span class="kpi-go">Fulfil →</span></div>
+            <div class="kpi-number">{{ open_orders }}</div>
+            <div class="kpi-label">To fulfil</div>
+        </a>
+        <a href="{% url 'dashboard:orders_list' %}?payment=awaiting_verification{% if range_query %}&{{ range_query }}{% endif %}" class="kpi kpi-rose">
+            <div class="kpi-top"><span class="kpi-icon">🛡️</span><span class="kpi-go">Verify →</span></div>
+            <div class="kpi-number">{{ awaiting_payment }}</div>
+            <div class="kpi-label">Payments to verify</div>
+        </a>
+        <a href="{% url 'dashboard:orders_list' %}?payment=paid{% if range_query %}&{{ range_query }}{% endif %}" class="kpi kpi-green">
+            <div class="kpi-top"><span class="kpi-icon">💰</span><span class="kpi-go">Paid →</span></div>
+            <div class="kpi-number">₹{{ revenue|floatformat:0 }}</div>
+            <div class="kpi-label">Paid revenue</div>
+        </a>
+    </section>
+
+    <div class="two-col">
+        <!-- ============ PIPELINE ============ -->
+        <section class="panel">
+            <div class="panel-head">
+                <h2>📈 Order pipeline</h2>
+                <a href="{% url 'dashboard:batches_list' %}">Batches ({{ open_batches }} open) →</a>
+            </div>
+            <div class="pipe-bar" aria-hidden="true">
+                {% for step in pipeline %}{% if step.count %}<span class="bar-{{ step.status }}" style="width: {{ step.percent }}%;" title="{{ step.label }}: {{ step.count }}"></span>{% endif %}{% endfor %}
+            </div>
+            <div class="pipe-list">
+                {% for step in pipeline %}
+                    <a href="{% url 'dashboard:orders_list' %}?status={{ step.status }}{% if range_query %}&{{ range_query }}{% endif %}" class="pipe-item">
+                        <span class="pipe-dot c-{{ step.status }}">{{ step.icon }}</span>
+                        <span><strong>{{ step.count }}</strong><small>{{ step.label }}</small></span>
+                    </a>
+                {% endfor %}
+            </div>
+            {% if cancelled_count %}
+                <p class="small-muted" style="margin-top: 0.75rem;">❌ {{ cancelled_count }} cancelled order{{ cancelled_count|pluralize }} not shown.</p>
+            {% endif %}
+        </section>
+
+        <!-- ============ CATALOG ============ -->
+        <section class="panel">
+            <div class="panel-head"><h2>🛍️ Catalog</h2></div>
+            <div class="catalog">
+                <a href="{% url 'dashboard:categories_list' %}" class="cat-tile t-mint"><span class="ico">🗂️</span><span><strong>{{ categories_count }}</strong><small>Categories</small></span></a>
+                <a href="{% url 'dashboard:products_list' %}" class="cat-tile t-sky"><span class="ico">🍶</span><span><strong>{{ products_count }}</strong><small>Products</small></span></a>
+                <a href="{% url 'dashboard:stock_list' %}" class="cat-tile t-peach"><span class="ico">📏</span><span><strong>{{ variants_count }}</strong><small>Pack sizes</small></span></a>
+                <a href="{% url 'dashboard:combos_list' %}" class="cat-tile t-lilac"><span class="ico">🎁</span><span><strong>{{ combos_count }}</strong><small>Combos</small></span></a>
+                <a href="{% url 'dashboard:stages_list' %}" class="cat-tile t-lemon"><span class="ico">🌾</span><span><strong>{{ stages_count }}</strong><small>Process stages</small></span></a>
+                <a href="{% url 'dashboard:gallery_list' %}" class="cat-tile t-rose"><span class="ico">📸</span><span><strong>{{ gallery_count }}</strong><small>Gallery images</small></span></a>
+            </div>
+        </section>
+    </div>
+
+    <!-- ============ NEEDS ATTENTION ============ -->
+    {% if products_without_variants or low_stock %}
+        <section class="panel attention">
+            <div class="panel-head">
+                <h2>⚠️ Needs your attention</h2>
+                <a href="{% url 'dashboard:stock_list' %}?low=1">Update stock →</a>
+            </div>
+            {% if products_without_variants %}
+                <div class="attn-row">
+                    <span><strong>{{ products_without_variants }} product{{ products_without_variants|pluralize }}</strong> without a pack size — customers can't buy {{ products_without_variants|pluralize:"it,them" }} yet.</span>
+                    <a href="{% url 'dashboard:products_list' %}" class="btn btn-small">Fix now</a>
+                </div>
+            {% endif %}
+            {% for variant in low_stock %}
+                <div class="attn-row">
+                    <span>{{ variant.product.name }} <span class="small-muted">· {{ variant.label }}</span></span>
+                    <span class="stock-badge {% if variant.stock %}stock-low{% else %}stock-out{% endif %}">
+                        {% if variant.stock %}{{ variant.stock }} left{% else %}Out of stock{% endif %}
+                    </span>
+                </div>
+            {% endfor %}
+        </section>
+    {% endif %}
+
+    <!-- ============ RECENT ORDERS ============ -->
+    <section class="panel">
+        <div class="panel-head">
+            <h2>🕒 Recent orders</h2>
+            <a href="{% url 'dashboard:orders_list' %}?{% if range_query %}{{ range_query }}{% endif %}">View all →</a>
+        </div>
+        {% if recent_orders %}
+            <div class="table-container" style="box-shadow: none;">
+                <table class="recent-table">
                     <thead>
-                        <tr><th>Product</th><th>Pack</th><th>Stock</th><th>Action</th></tr>
+                        <tr><th>UQID</th><th>Customer</th><th>Placed</th><th>Total</th><th>Payment</th><th>Status</th></tr>
                     </thead>
                     <tbody>
-                        {% for variant in low_stock %}
+                        {% for order in recent_orders %}
                             <tr>
-                                <td data-label="Product">{{ variant.product.name }}</td>
-                                <td data-label="Pack">{{ variant.label }}</td>
-                                <td data-label="Stock">
-                                    <span style="background: {% if variant.stock %}#fff3cd{% else %}#f8d7da{% endif %}; padding: 0.25rem 0.75rem; border-radius: 4px;">
-                                        {{ variant.stock }}
-                                    </span>
+                                <td data-label="UQID"><a href="{% url 'dashboard:order_detail' order.order_number %}" class="uqid">{{ order.order_number }}</a></td>
+                                <td data-label="Customer">{{ order.full_name }}<br><span class="small-muted">{{ order.city|title }}</span></td>
+                                <td data-label="Placed">{{ order.placed_at|date:"d M, g:i A" }}</td>
+                                <td data-label="Total"><strong>₹{{ order.total }}</strong></td>
+                                <td data-label="Payment">
+                                    {% if order.is_paid %}<span class="pill pill-success">Paid</span>
+                                    {% elif order.payment_status == 'awaiting_verification' %}<span class="pill pill-gold">Verify</span>
+                                    {% elif order.payment_status == 'failed' %}<span class="pill pill-danger">Failed</span>
+                                    {% else %}<span class="pill">Pending</span>{% endif %}
                                 </td>
-                                <td data-label="Action">
-                                    <a href="{% url 'dashboard:stock_list' %}?low=1" class="btn btn-secondary btn-small">Update</a>
-                                </td>
+                                <td data-label="Status"><span class="stage-pill stage-{{ order.status }}">{{ order.get_status_display }}</span></td>
                             </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
+        {% else %}
+            <p class="muted">No orders yet — they'll show up here as soon as customers check out.</p>
         {% endif %}
-    </div>
-{% endif %}
-
-<!-- ============ RECENT ORDERS ============ -->
-<div class="panel" style="margin-bottom: 2rem;">
-    <h2 style="margin-bottom: 1rem; color: var(--dark);">🧾 Recent orders</h2>
-
-    {% if recent_orders %}
-        <div class="table-container">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Order</th><th>Customer</th><th>Total</th>
-                        <th>Payment</th><th>Status</th><th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for order in recent_orders %}
-                        <tr>
-                            <td data-label="Order">
-                                <strong>{{ order.order_number }}</strong><br>
-                                <span style="font-size: 0.85rem; color: #7f8c8d;">{{ order.placed_at|date:"d M, g:i a" }}</span>
-                            </td>
-                            <td data-label="Customer">{{ order.full_name }}<br>
-                                <span style="font-size: 0.85rem; color: #7f8c8d;">{{ order.phone }}</span>
-                            </td>
-                            <td data-label="Total"><strong>₹{{ order.total }}</strong></td>
-                            <td data-label="Payment">
-                                {{ order.get_payment_method_display }}<br>
-                                <span style="font-size: 0.85rem; color: #7f8c8d;">{{ order.get_payment_status_display }}</span>
-                            </td>
-                            <td data-label="Status">{{ order.status_icon }} {{ order.get_status_display }}</td>
-                            <td data-label="Action">
-                                <a href="{% url 'dashboard:order_detail' order.order_number %}" class="btn btn-secondary btn-small">Open</a>
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    {% else %}
-        <p style="color: #7f8c8d;">No orders yet. They will appear here as soon as customers check out.</p>
-    {% endif %}
+    </section>
 </div>
 
-<div class="panel">
-    <h2 style="margin-bottom: 1.5rem; color: var(--dark);">Quick Actions</h2>
-    <div class="auto-grid" style="gap: 1rem;">
-        <a href="{% url 'dashboard:categories_list' %}" class="btn btn-secondary" style="padding: 1rem; text-align: center;">
-            🗂️ Manage Categories
-        </a>
-        <a href="{% url 'dashboard:product_add' %}" class="btn" style="padding: 1rem; text-align: center;">
-            🍶 Add Product + Pack Sizes
-        </a>
-        <a href="{% url 'dashboard:stage_add' %}" class="btn btn-success" style="padding: 1rem; text-align: center;">
-            🌾 Add Process Stage
-        </a>
-        <a href="{% url 'dashboard:combo_add' %}" class="btn btn-secondary" style="padding: 1rem; text-align: center;">
-            🎁 Create Combo
-        </a>
-    </div>
-</div>
+{% include 'dashboard/date_range_picker.html' %}
 {% endblock %}

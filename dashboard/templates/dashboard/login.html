@@ -88,6 +88,44 @@
             box-shadow: 0 0 0 3px rgba(47, 107, 58, 0.15);
         }
         
+        .password-wrap {
+            position: relative;
+        }
+
+        .password-wrap input {
+            padding-right: 2.8rem;
+        }
+
+        .toggle-password {
+            position: absolute;
+            top: 50%;
+            right: 0.5rem;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            padding: 0.3rem;
+            cursor: pointer;
+            color: #7f8c8d;
+            display: flex;
+            align-items: center;
+            border-radius: 4px;
+        }
+
+        .toggle-password:hover,
+        .toggle-password:focus-visible {
+            color: #1f4d2b;
+            outline: none;
+        }
+
+        .toggle-password .icon-hide,
+        .toggle-password[aria-pressed="true"] .icon-show {
+            display: none;
+        }
+
+        .toggle-password[aria-pressed="true"] .icon-hide {
+            display: block;
+        }
+
         .remember-me {
             display: flex;
             align-items: center;
@@ -225,8 +263,23 @@
 
             <div class="form-group">
                 <label for="password">Password</label>
-                <input type="password" id="password" name="password"
-                       placeholder="Enter your password" autocomplete="current-password" required>
+                <div class="password-wrap">
+                    <input type="password" id="password" name="password"
+                           placeholder="Enter your password" autocomplete="current-password" required>
+                    <button type="button" class="toggle-password" id="togglePassword"
+                            aria-label="Show password" aria-pressed="false">
+                        <svg class="icon-show" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                            <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                        <svg class="icon-hide" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+                            <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>
+                            <line x1="1" y1="1" x2="23" y2="23"></line>
+                        </svg>
+                    </button>
+                </div>
             </div>
             
             <div class="remember-me">
@@ -241,5 +294,18 @@
             <a href="{% url 'website:home' %}">← Back to Website</a>
         </div>
     </div>
+    <script>
+        (function () {
+            var btn = document.getElementById('togglePassword');
+            var input = document.getElementById('password');
+            btn.addEventListener('click', function () {
+                var show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+                btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+                input.focus();
+            });
+        })();
+    </script>
 </body>
 </html>

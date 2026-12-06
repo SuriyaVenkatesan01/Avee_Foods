@@ -3,109 +3,96 @@
 {% block title %}Process Stages - Dashboard{% endblock %}
 
 {% block content %}
+<style>
+    .stage-step {
+        width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+        background: var(--light); color: var(--dark); font-weight: 700; font-size: 0.85rem;
+    }
+    .stage-name { display: flex; align-items: center; gap: 0.6rem; }
+    .stage-name .icon { font-size: 1.4rem; line-height: 1; }
+    .stage-thumb { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; }
+    .stage-actions form { display: contents; }
+
+    #stage-modal .modal-dialog { --modal-w: 720px; }
+    .stage-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
+    .stage-grid .full { grid-column: 1 / -1; }
+    .stage-grid .form-group { margin-bottom: 1rem; }
+    .icon-input { font-size: 1.3rem; text-align: center; }
+
+    @media (max-width: 640px) {
+        .stage-grid { grid-template-columns: 1fr; }
+    }
+</style>
+
 <div class="page-header">
-    <h1 class="page-title">🌾 Farm to Home — Process Stages</h1>
-    <a href="{% url 'dashboard:stage_add' %}" class="btn">+ Add Stage</a>
+    <div>
+        <h1 class="page-title">🌾 Process Stages</h1>
+        <span class="small-muted">The farm-to-home journey shown on the website · {{ stages|length }} stage{{ stages|length|pluralize }}</span>
+    </div>
+    <a href="{% url 'dashboard:stage_add' %}" class="btn" data-stage-add>+ Add Stage</a>
 </div>
 
-<div class="panel" style="margin-bottom: 1.5rem;">
-    <p style="color: #7f8c8d;">
-        These stages are the "farmer → your home" story shown on the
-        <a href="{% url 'website:home' %}" target="_blank" rel="noopener">home page</a>,
-        every product page, the products list, the category pages and the About page.
-        A stage with <strong>no category</strong> shows everywhere. Give a stage a category
-        (Oils, Cashews) and that range shows its own journey instead.
-    </p>
-</div>
-
-<h2 style="font-size: 1.15rem; color: var(--dark); margin-bottom: 1rem;">
-    🌍 Global stages — shown on every page
-</h2>
-
-{% if global_stages %}
-    <div class="table-container" style="margin-bottom: 2rem;">
-        <table>
-            <thead>
-                <tr><th>Order</th><th>Stage</th><th>Duration</th><th>Status</th><th>Actions</th></tr>
-            </thead>
-            <tbody>
-                {% for stage in global_stages %}
-                    <tr>
-                        <td data-label="Order">{{ stage.display_order }}</td>
-                        <td data-label="Stage">
-                            <strong>{{ stage.icon }} {{ stage.title }}</strong><br>
-                            <span style="font-size: 0.85rem; color: #7f8c8d;">
-                                {{ stage.subtitle|default:stage.description|truncatechars:70 }}
-                            </span>
-                        </td>
-                        <td data-label="Duration">{{ stage.duration|default:"—" }}</td>
-                        <td data-label="Status">
-                            {% if stage.is_active %}
-                                <span style="background:#d4edda; color:#155724; padding:0.25rem 0.75rem; border-radius:4px;">Live</span>
-                            {% else %}
-                                <span style="background:#f8d7da; color:#721c24; padding:0.25rem 0.75rem; border-radius:4px;">Hidden</span>
-                            {% endif %}
-                        </td>
-                        <td data-label="Actions">
-                            <div class="action-buttons">
-                                <a href="{% url 'dashboard:stage_edit' stage.pk %}" class="btn btn-secondary btn-small">Edit</a>
-                                <a href="{% url 'dashboard:stage_delete' stage.pk %}" class="btn btn-danger btn-small">Delete</a>
-                            </div>
-                        </td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-{% else %}
-    <div class="empty-state" style="margin-bottom: 2rem;">
-        <p style="font-size: 1.15rem; margin-bottom: 0.5rem;">🌾 No global stages yet</p>
-        <p style="margin-bottom: 1.5rem;">
-            Add stages like <em>Farmer Partnership → Harvest → Cold Press → Filtering →
-            Lab Test → Packing → Dispatch → At Your Doorstep</em>. They appear on every page
-            as soon as you save them.
-        </p>
-        <a href="{% url 'dashboard:stage_add' %}" class="btn">Add Your First Stage</a>
-    </div>
-{% endif %}
-
-<h2 style="font-size: 1.15rem; color: var(--dark); margin-bottom: 1rem;">
-    🗂️ Category specific stages
-</h2>
-
-{% if category_stages %}
+{% if stages %}
     <div class="table-container">
         <table>
             <thead>
-                <tr><th>Category</th><th>Order</th><th>Stage</th><th>Duration</th><th>Status</th><th>Actions</th></tr>
+                <tr>
+                    <th>Step</th>
+                    <th>Stage</th>
+                    <th>Applies to</th>
+                    <th>Duration</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
             </thead>
             <tbody>
-                {% for stage in category_stages %}
+                {% for stage in stages %}
                     <tr>
-                        <td data-label="Category">
-                            <span style="background:#d1ecf1; padding:0.25rem 0.75rem; border-radius:4px;">
-                                {{ stage.category.icon }} {{ stage.category.name }}
-                            </span>
-                        </td>
-                        <td data-label="Order">{{ stage.display_order }}</td>
+                        <td data-label="Step"><span class="stage-step">{{ stage.display_order }}</span></td>
                         <td data-label="Stage">
-                            <strong>{{ stage.icon }} {{ stage.title }}</strong><br>
-                            <span style="font-size: 0.85rem; color: #7f8c8d;">
-                                {{ stage.subtitle|default:stage.description|truncatechars:70 }}
-                            </span>
+                            <div class="stage-name">
+                                {% if stage.image %}
+                                    <img src="{{ stage.image.url }}" alt="" class="stage-thumb" loading="lazy">
+                                {% elif stage.icon %}
+                                    <span class="icon">{{ stage.icon }}</span>
+                                {% endif %}
+                                <div>
+                                    <strong>{{ stage.title }}</strong>
+                                    {% if stage.subtitle or stage.description %}
+                                        <br><span class="small-muted">{{ stage.subtitle|default:stage.description|truncatechars:60 }}</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </td>
+                        <td data-label="Applies to">
+                            {% if stage.category %}
+                                <span class="pill pill-gold">{{ stage.category.icon }} {{ stage.category.name }}</span>
+                            {% else %}
+                                <span class="pill">🌍 All products</span>
+                            {% endif %}
                         </td>
                         <td data-label="Duration">{{ stage.duration|default:"—" }}</td>
                         <td data-label="Status">
                             {% if stage.is_active %}
-                                <span style="background:#d4edda; color:#155724; padding:0.25rem 0.75rem; border-radius:4px;">Live</span>
+                                <span class="pill pill-success">● Live</span>
                             {% else %}
-                                <span style="background:#f8d7da; color:#721c24; padding:0.25rem 0.75rem; border-radius:4px;">Hidden</span>
+                                <span class="pill pill-danger">○ Hidden</span>
                             {% endif %}
                         </td>
                         <td data-label="Actions">
-                            <div class="action-buttons">
-                                <a href="{% url 'dashboard:stage_edit' stage.pk %}" class="btn btn-secondary btn-small">Edit</a>
-                                <a href="{% url 'dashboard:stage_delete' stage.pk %}" class="btn btn-danger btn-small">Delete</a>
+                            <div class="action-buttons stage-actions">
+                                <a href="{% url 'dashboard:stage_edit' stage.pk %}" class="btn btn-secondary btn-small"
+                                   data-stage-edit="{% url 'dashboard:stage_edit' stage.pk %}"
+                                   data-title="{{ stage.title }}" data-subtitle="{{ stage.subtitle }}"
+                                   data-description="{{ stage.description }}" data-icon="{{ stage.icon }}"
+                                   data-duration="{{ stage.duration }}" data-category="{{ stage.category_id|default:'' }}"
+                                   data-order="{{ stage.display_order }}" data-active="{{ stage.is_active|yesno:'1,' }}"
+                                   data-image="{% if stage.image %}{{ stage.image.url }}{% endif %}">Edit</a>
+                                <form method="post" action="{% url 'dashboard:stage_delete' stage.pk %}"
+                                      onsubmit="return confirm('Delete the stage &quot;{{ stage.title|escapejs }}&quot;?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-danger btn-small">Delete</button>
+                                </form>
                             </div>
                         </td>
                     </tr>
@@ -115,7 +102,162 @@
     </div>
 {% else %}
     <div class="empty-state">
-        <p>No category specific stages. Every category currently shows the global journey.</p>
+        <p style="font-size: 2.5rem; margin-bottom: 0.5rem;">🌾</p>
+        <p style="font-size: 1.2rem; margin-bottom: 1.25rem;">No stages yet</p>
+        <a href="{% url 'dashboard:stage_add' %}" class="btn" data-stage-add>Add your first stage</a>
     </div>
 {% endif %}
+
+<!-- Add / edit pop-up. The server opens it (is-open) for a direct link or a
+     submit with errors; otherwise the buttons above fill and open it in place. -->
+<div class="modal{% if modal_open %} is-open{% endif %}" id="stage-modal"
+     data-close-url="{% url 'dashboard:stages_list' %}"
+     role="dialog" aria-modal="true" aria-labelledby="stage-modal-title">
+    <div class="modal-dialog">
+        <form method="post" enctype="multipart/form-data" novalidate id="stage-form"
+              action="{% if stage %}{% url 'dashboard:stage_edit' stage.pk %}{% else %}{% url 'dashboard:stage_add' %}{% endif %}">
+            {% csrf_token %}
+
+            <div class="modal-head">
+                <h2 id="stage-modal-title">{% if stage %}✏️ Edit stage{% else %}🌾 Add stage{% endif %}</h2>
+                <button type="button" class="modal-close" data-modal-close aria-label="Close">&times;</button>
+            </div>
+
+            <div class="modal-body">
+                <div class="stage-grid">
+                    <div class="form-group full{% if errors.title %} is-invalid{% endif %}">
+                        <label for="s-title">Stage title *</label>
+                        <input type="text" id="s-title" name="title" value="{{ data.title }}" maxlength="120"
+                               placeholder="e.g. Cold-pressing" required>
+                        {% if errors.title %}<span class="field-error" data-error>{{ errors.title }}</span>{% endif %}
+                    </div>
+
+                    <div class="form-group full">
+                        <label for="s-subtitle">Subtitle</label>
+                        <input type="text" id="s-subtitle" name="subtitle" value="{{ data.subtitle }}" maxlength="200"
+                               placeholder="Short line under the title">
+                    </div>
+
+                    <div class="form-group full">
+                        <label for="s-description">Description</label>
+                        <textarea id="s-description" name="description" rows="3"
+                                  placeholder="What happens at this step">{{ data.description }}</textarea>
+                    </div>
+
+                    <div class="form-group{% if errors.category %} is-invalid{% endif %}">
+                        <label for="s-category">Applies to</label>
+                        <select id="s-category" name="category">
+                            <option value="">🌍 All products</option>
+                            {% for category in categories %}
+                                <option value="{{ category.pk }}" {% if data.category == category.pk|stringformat:"s" %}selected{% endif %}>
+                                    {{ category.icon }} {{ category.name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                        {% if errors.category %}<span class="field-error" data-error>{{ errors.category }}</span>{% endif %}
+                    </div>
+
+                    <div class="form-group">
+                        <label for="s-order">Step number</label>
+                        <input type="number" id="s-order" name="display_order" value="{{ data.display_order }}" min="0">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="s-icon">Icon (emoji)</label>
+                        <input type="text" id="s-icon" name="icon" value="{{ data.icon }}" maxlength="8" placeholder="🌾" class="icon-input">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="s-duration">Duration</label>
+                        <input type="text" id="s-duration" name="duration" value="{{ data.duration }}" maxlength="60"
+                               placeholder="e.g. Day 1-3">
+                    </div>
+
+                    <div class="form-group full">
+                        <label for="s-image">Stage image <span class="small-muted">(optional)</span></label>
+                        <label class="dropzone">
+                            <input type="file" id="s-image" name="image" accept="image/*" data-preview>
+                            <span class="dropzone-thumb" id="s-thumb">
+                                {% if stage and stage.image %}<img src="{{ stage.image.url }}" alt="">{% else %}🖼️{% endif %}
+                            </span>
+                            <span class="dropzone-text">
+                                <strong>Choose an image</strong>
+                                <span data-file-name id="s-file-name">{% if stage and stage.image %}Leave empty to keep the current one{% else %}JPG, PNG or WebP{% endif %}</span>
+                            </span>
+                        </label>
+                    </div>
+
+                    <div class="form-group full" style="margin-bottom: 0;">
+                        <label class="switch">
+                            <span><strong>Live</strong><small>Show this stage on the website</small></span>
+                            <input type="checkbox" name="is_active" id="s-active" {% if data.is_active %}checked{% endif %}>
+                            <span class="switch-track" aria-hidden="true"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+                <button type="submit" class="btn" id="s-submit">{% if stage %}Save changes{% else %}Add stage{% endif %}</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    // Fill the pop-up for add or edit without leaving the page
+    (function () {
+        var modal = document.getElementById('stage-modal');
+        var form = document.getElementById('stage-form');
+        var addUrl = '{% url "dashboard:stage_add" %}';
+        var nextStep = {{ stages|length }} + 1;
+
+        function set(id, value) { document.getElementById(id).value = value; }
+
+        function fill(link) {
+            var edit = !!link;
+            var d = edit ? link.dataset : {};
+            form.action = edit ? d.stageEdit : addUrl;
+            form.reset();
+            set('s-title', d.title || '');
+            set('s-subtitle', d.subtitle || '');
+            set('s-description', d.description || '');
+            set('s-icon', d.icon || '');
+            set('s-duration', d.duration || '');
+            set('s-category', d.category || '');
+            set('s-order', edit ? d.order : nextStep);
+            document.getElementById('s-active').checked = edit ? d.active === '1' : true;
+
+            var thumb = document.getElementById('s-thumb');
+            thumb.innerHTML = '';
+            if (edit && d.image) {
+                var img = document.createElement('img');
+                img.src = d.image; img.alt = '';
+                thumb.appendChild(img);
+            } else {
+                thumb.textContent = '🖼️';
+            }
+            document.getElementById('s-file-name').textContent =
+                edit && d.image ? 'Leave empty to keep the current one' : 'JPG, PNG or WebP';
+
+            document.getElementById('stage-modal-title').textContent = edit ? '✏️ Edit stage' : '🌾 Add stage';
+            document.getElementById('s-submit').textContent = edit ? 'Save changes' : 'Add stage';
+            modal.querySelectorAll('[data-error]').forEach(function (el) { el.remove(); });
+            modal.querySelectorAll('.is-invalid').forEach(function (el) { el.classList.remove('is-invalid'); });
+
+            modal.classList.add('is-open');
+            document.body.style.overflow = 'hidden';
+            setTimeout(function () { document.getElementById('s-title').focus(); }, 50);
+        }
+
+        document.addEventListener('click', function (e) {
+            var add = e.target.closest('[data-stage-add]');
+            var edit = e.target.closest('[data-stage-edit]');
+            if (!add && !edit) return;
+            e.preventDefault();
+            fill(edit);
+        });
+    })();
+</script>
 {% endblock %}

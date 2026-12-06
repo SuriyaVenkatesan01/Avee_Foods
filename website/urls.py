@@ -29,6 +29,9 @@ urlpatterns = [
     path('checkout/', views.checkout, name='checkout'),
     path('pay/<str:order_number>/', views.payment, name='payment'),
     path('order/<str:order_number>/placed/', views.order_success, name='order_success'),
+    path('order/<str:order_number>/invoice/', views.order_invoice, name='order_invoice'),
+    path('order/<str:order_number>/invoice.pdf', views.order_invoice_pdf, name='order_invoice_pdf'),
+    path('order/<str:order_number>/email/', views.order_resend_email, name='order_resend_email'),
 
     # Order tracking
     path('track/', views.track_order, name='track_order'),

@@ -1,0 +1,253 @@
+{% extends 'dashboard/base.html' %}
+
+{% block title %}Batch {{ batch.name }} - Dashboard{% endblock %}
+
+{% block content %}
+<style>
+    .batch-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1.25rem; align-items: center; }
+    .batch-head h1 { font-size: 2rem; color: var(--dark); display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+    .batch-meta { display: flex; flex-wrap: wrap; gap: 1rem 2rem; }
+    .batch-meta dt { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 700; }
+    .batch-meta dd { font-weight: 600; margin-top: 0.2rem; }
+
+    .batch-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; }
+    .batch-actions .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+    .orders-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+    .bulk-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+    .bulk-bar select { width: auto; min-height: 36px; }
+    .status-select { width: auto; min-width: 140px; min-height: 34px; font-size: 0.85rem; font-weight: 600; border-radius: 6px; }
+</style>
+
+<div class="crumbs"><a href="{% url 'dashboard:batches_list' %}">‹ Batches</a> / {{ batch.name }}</div>
+
+<!-- HEADER -->
+<div class="panel" style="margin-bottom: 1.5rem;">
+    <div class="batch-head">
+        <div>
+            <h1>{{ batch.name }} <span class="stage-pill stage-{{ batch.stage }}">{{ batch.get_stage_display }}</span></h1>
+            {% if batch.note %}<p class="small-muted">{{ batch.note }}</p>{% endif %}
+        </div>
+        <dl class="batch-meta">
+            <div><dt>Type</dt><dd>{% if batch.is_manual %}Manual{% else %}Auto{% endif %}</dd></div>
+            <div><dt>Batch</dt><dd>{% if batch.is_open %}<span class="pill pill-success">Open</span>{% else %}Closed{% endif %}</dd></div>
+            <div><dt>Created</dt><dd>{{ batch.created_at|date:"d M Y, g:i A" }}</dd></div>
+            <div><dt>Orders</dt><dd>{{ orders|length }}</dd></div>
+            <div><dt>Total QTY</dt><dd>{{ batch.units }}{% if not batch.is_manual %} / {{ max_units }}{% endif %}</dd></div>
+            <div><dt>Amount</dt><dd>₹{{ totals.amount|default:0 }}</dd></div>
+            {% if not batch.is_open %}
+                <div><dt>Closed</dt><dd>{{ batch.closed_at|date:"d M, g:i A" }} <span class="small-muted">({{ batch.get_closed_reason_display }})</span></dd></div>
+            {% endif %}
+        </dl>
+    </div>
+</div>
+
+<!-- PROGRESS -->
+<div class="panel" style="margin-bottom: 1.5rem;">
+    <div class="section-label">Batch progress</div>
+    <div class="stepper">
+        {% for step in batch.progress %}
+            <div class="step {% if step.done %}done{% endif %} {% if step.current %}current{% endif %}">
+                {% if step.gap %}<span class="step-gap">{{ step.gap }}</span>{% endif %}
+                <div class="step-dot">{% if step.done %}✓{% else %}{{ forloop.counter }}{% endif %}</div>
+                <div class="step-label">{{ step.label }}</div>
+                {% if step.at %}
+                    <div class="step-meta">{{ step.at|date:"d M, H:i" }}{% if step.by %} · {{ step.by }}{% endif %}</div>
+                {% endif %}
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- ACTIONS -->
+<div class="panel" style="margin-bottom: 1.5rem;">
+    <div class="batch-actions">
+        <strong>Actions</strong>
+        <div class="buttons">
+            {% if batch.previous_stage %}
+                <form method="post" onsubmit="return confirm('Move the batch back to {{ batch.previous_stage.1 }}? Orders still at {{ batch.get_stage_display }} go back too.');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="stage">
+                    <input type="hidden" name="stage" value="{{ batch.previous_stage.0 }}">
+                    <button type="submit" class="btn btn-secondary">‹ Back to {{ batch.previous_stage.1 }}</button>
+                </form>
+            {% endif %}
+            {% if batch.next_stage %}
+                <form method="post" onsubmit="return confirm('Move the whole batch to {{ batch.next_stage.1 }}? Every order and its tracking page will update.');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="stage">
+                    <input type="hidden" name="stage" value="{{ batch.next_stage.0 }}">
+                    <button type="submit" class="btn">Move to {{ batch.next_stage.1 }} ›</button>
+                </form>
+            {% endif %}
+            <a href="{% url 'dashboard:batch_labels' batch.batch_number %}" target="_blank" rel="noopener" class="btn btn-secondary">🖨️ Print Labels</a>
+            {% if batch.is_open %}
+                <form method="post" onsubmit="return confirm('Close this batch? No more orders can be added.');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="close">
+                    <button type="submit" class="btn btn-danger">Close Batch</button>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- ORDERS -->
+<div class="panel" style="margin-bottom: 1.5rem;">
+    <form method="post" id="bulk-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="bulk_status">
+        <div class="orders-head">
+            <h2>Orders <span class="small-muted">{{ orders|length }}</span></h2>
+            {% if orders %}
+                <div class="bulk-bar">
+                    <span class="small-muted" id="bulk-count">No orders selected</span>
+                    <select name="status" aria-label="Change selected orders to">
+                        <option value="">Change status to…</option>
+                        {% for value, label in stage_choices %}
+                            <option value="{{ value }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-small">Apply</button>
+                </div>
+            {% endif %}
+        </div>
+
+        {% if orders %}
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th><input type="checkbox" id="bulk-all" aria-label="Select all orders"></th>
+                            <th>#</th>
+                            <th>Order ID</th>
+                            <th>UQID</th>
+                            <th>Name</th>
+                            <th>Items</th>
+                            <th>QTY</th>
+                            <th>Total</th>
+                            <th>Created At</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for order in orders %}
+                            <tr>
+                                <td data-label="Select">
+                                    <input type="checkbox" name="orders" value="{{ order.order_number }}" class="bulk-pick" aria-label="Select {{ order.order_number }}">
+                                </td>
+                                <td data-label="#">{{ forloop.counter }}</td>
+                                <td data-label="Order ID"><span class="code">{{ order.batch_order_id|default:"—" }}</span></td>
+                                <td data-label="UQID"><a href="{% url 'dashboard:order_detail' order.order_number %}" class="code">{{ order.order_number }}</a></td>
+                                <td data-label="Name">{{ order.full_name }}<br>
+                                    <span class="small-muted">{{ order.city }} - {{ order.pincode }}</span></td>
+                                <td data-label="Items">
+                                    {% for item in order.items.all %}
+                                        <div style="font-size: 0.85rem;">{{ item.product_name }} · {{ item.variant_label }} × {{ item.quantity }}</div>
+                                    {% endfor %}
+                                </td>
+                                <td data-label="QTY"><strong>{{ order.total_quantity }}</strong></td>
+                                <td data-label="Total">₹{{ order.total }}</td>
+                                <td data-label="Created At">{{ order.placed_at|date:"d M Y, g:i A" }}</td>
+                                <td data-label="Status">
+                                    {% if order.is_cancelled %}
+                                        <span class="stage-pill stage-cancelled">Cancelled</span>
+                                    {% else %}
+                                        <select name="status" form="status-{{ order.pk }}" class="status-select stage-{{ order.status }}"
+                                                onchange="this.form.submit()" aria-label="Status of {{ order.order_number }}">
+                                            {% for value, label in stage_choices %}
+                                                <option value="{{ value }}" {% if value == order.status %}selected{% endif %}>{{ label }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    {% endif %}
+                                </td>
+                                <td data-label="Actions">
+                                    <div class="action-buttons">
+                                        <a href="{% url 'dashboard:order_detail' order.order_number %}" class="btn btn-secondary btn-small">Track</a>
+                                        {% if batch.is_open %}
+                                            <button type="submit" form="remove-{{ order.pk }}" class="btn btn-danger btn-small">Remove</button>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="muted">No orders in this batch yet.</p>
+        {% endif %}
+    </form>
+
+    {# Row forms live outside the bulk form (forms cannot nest); fields join via form="…" #}
+    {% for order in orders %}
+        <form method="post" id="status-{{ order.pk }}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="order_status">
+            <input type="hidden" name="order_number" value="{{ order.order_number }}">
+        </form>
+        {% if batch.is_open %}
+            <form method="post" id="remove-{{ order.pk }}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="remove">
+                <input type="hidden" name="order_number" value="{{ order.order_number }}">
+            </form>
+        {% endif %}
+    {% endfor %}
+</div>
+
+<!-- PICK LIST -->
+<div class="panel" style="margin-bottom: 1.5rem;">
+    <h2 style="margin-bottom: 1rem;">Products to pack</h2>
+    {% if summary %}
+        <div class="table-container">
+            <table>
+                <thead><tr><th>Product</th><th>Pack</th><th>Quantity</th></tr></thead>
+                <tbody>
+                    {% for row in summary %}
+                        <tr>
+                            <td data-label="Product">{{ row.product_name }}</td>
+                            <td data-label="Pack">{{ row.variant_label }}</td>
+                            <td data-label="Quantity"><strong>{{ row.quantity }}</strong></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="muted">No orders in this batch yet.</p>
+    {% endif %}
+</div>
+
+{% if unbatched %}
+    <div class="panel">
+        <h2 style="margin-bottom: 1rem;">Add paid orders</h2>
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="add">
+            {% include 'dashboard/batch_order_picker.html' with orders=unbatched %}
+            <div class="form-buttons" style="margin-top: 1rem;">
+                <button type="submit" class="btn">Add to Batch</button>
+            </div>
+        </form>
+    </div>
+{% endif %}
+
+<script>
+    (function () {
+        var all = document.getElementById('bulk-all');
+        var picks = document.querySelectorAll('.bulk-pick');
+        var count = document.getElementById('bulk-count');
+        function refresh() {
+            var n = document.querySelectorAll('.bulk-pick:checked').length;
+            if (count) count.textContent = n ? n + ' selected' : 'No orders selected';
+        }
+        if (all) all.addEventListener('change', function () {
+            picks.forEach(function (box) { box.checked = all.checked; });
+            refresh();
+        });
+        picks.forEach(function (box) { box.addEventListener('change', refresh); });
+    })();
+</script>
+{% endblock %}

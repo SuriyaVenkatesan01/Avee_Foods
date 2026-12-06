@@ -1,4 +1,6 @@
+import random
 import re
+import string
 from datetime import datetime, timedelta
 
 from django.conf import settings
@@ -6,8 +8,9 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Count, Min, Prefetch, Q
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -424,9 +427,10 @@ def checkout(request):
                 cart_service.release(request)
                 remember_order(request, order)
 
-            # After the transaction commits -- a slow mail server must not hold
-            # the row locks, and a failed send must not roll the order back.
-            send_order_confirmation(order)
+            # UPI orders get one email when the payment outcome is known. For
+            # pay-on-delivery orders, the order receipt is the final update.
+            if order.payment_method != Order.PAYMENT_UPI:
+                send_order_confirmation(order)
 
             if order.payment_method == Order.PAYMENT_UPI:
                 return redirect('website:payment', order_number=order.order_number)
@@ -457,6 +461,7 @@ def checkout(request):
         'errors': errors,
         'states': INDIAN_STATES,
         'payment_methods': methods,
+        'test_mode': settings.PAYMENT_TEST_MODE,
     })
 
 
@@ -475,6 +480,10 @@ def payment(request, order_number):
             order=order, method=order.payment_method, amount=order.total)
 
     data, errors = {'reference': '', 'payer_upi': ''}, {}
+
+    test_action = request.POST.get('test_payment') if request.method == 'POST' else None
+    if test_action and settings.PAYMENT_TEST_MODE:
+        return _simulate_payment(request, order, record, test_action)
 
     if request.method == 'POST':
         data = {
@@ -503,8 +512,7 @@ def payment(request, order_number):
                 order.status,
                 note=f'Payment reference {record.reference} submitted, awaiting verification.',
             )
-            messages.success(
-                request, 'Payment details received. We will verify and confirm shortly.')
+            _flag_just_paid(request, order)
             return redirect('website:order_success', order_number=order.order_number)
 
         messages.error(request, 'Please check the transaction details.')
@@ -518,7 +526,62 @@ def payment(request, order_number):
         'upi_qr': upi_qr_svg(upi_uri),
         'upi_id': settings.STORE['upi_id'],
         'upi_payee': settings.STORE['upi_payee'],
+        'test_mode': settings.PAYMENT_TEST_MODE,
     })
+
+
+def _simulate_payment(request, order, record, outcome):
+    """Test mode only: play out a payment result without real money.
+
+    Each outcome goes through the same steps the real flow does -- the
+    customer submitting a UTR, or the dashboard verifying / rejecting it --
+    so what you see afterwards is exactly what a real order would show.
+    """
+    reference = 'TEST' + ''.join(random.choices(string.digits, k=8))
+
+    if outcome == 'paid':
+        record.reference = reference
+        record.note = 'Test payment (simulated)'
+        record.amount = order.total
+        record.save()
+        # mark_paid() saves its own Order instance, so re-read before logging
+        record.mark_paid()
+        order.refresh_from_db()
+        order.log_event(order.status, note=f'Test payment {reference} received.')
+        send_order_confirmation(order, payment_update=True)
+        _flag_just_paid(request, order)
+        return redirect('website:order_success', order_number=order.order_number)
+
+    if outcome == 'submitted':
+        record.reference = reference
+        record.note = 'Test payment (simulated)'
+        record.amount = order.total
+        record.status = Payment.STATUS_SUBMITTED
+        record.save()
+        order.payment_status = Order.PAY_AWAITING
+        order.payment_reference = reference
+        order.save(update_fields=['payment_status', 'payment_reference'])
+        order.log_event(
+            order.status,
+            note=f'Payment reference {reference} submitted, awaiting verification.',
+        )
+        _flag_just_paid(request, order)
+        return redirect('website:order_success', order_number=order.order_number)
+
+    if outcome == 'failed':
+        was_failed = order.payment_status == Order.PAY_FAILED
+        record.status = Payment.STATUS_REJECTED
+        record.note = 'Test payment failed (simulated)'
+        record.save()
+        order.payment_status = Order.PAY_FAILED
+        order.save(update_fields=['payment_status'])
+        if not was_failed:
+            send_order_confirmation(order, payment_update=True)
+        messages.error(request, 'Test payment failed. You can try paying again.')
+        return redirect('website:payment', order_number=order.order_number)
+
+    messages.error(request, 'Unknown test payment option.')
+    return redirect('website:payment', order_number=order.order_number)
 
 
 def order_success(request, order_number):
@@ -526,7 +589,71 @@ def order_success(request, order_number):
         Order.objects.prefetch_related('items'), order_number=order_number)
     if not owns_order(request, order):
         return redirect('website:track_order')
-    return render(request, 'website/order_success.html', {'order': order})
+    # The "payment received / emailed you" notes show once, right after paying
+    just_paid = request.session.pop(JUST_PAID_SESSION_KEY, None) == order.order_number
+    return render(request, 'website/order_success.html', {'order': order, 'just_paid': just_paid})
+
+
+JUST_PAID_SESSION_KEY = 'just_paid_order'
+
+
+def _flag_just_paid(request, order):
+    request.session[JUST_PAID_SESSION_KEY] = order.order_number
+
+
+def order_invoice(request, order_number):
+    """The customer's copy of the invoice -- print it or save it as a PDF."""
+    order = get_object_or_404(
+        Order.objects.prefetch_related('items'), order_number=order_number)
+    if not owns_order(request, order):
+        # The order page asks a guest for their mobile number first
+        return redirect('website:order_detail', order_number=order.order_number)
+    return render(request, 'dashboard/order_invoice.html', {
+        'order': order,
+        'back_url': reverse('website:order_success', args=[order.order_number]),
+        'back_label': '← Back to my order',
+    })
+
+
+def order_invoice_pdf(request, order_number):
+    """Same invoice, as a PDF file download."""
+    from .invoice_pdf import build_invoice_pdf, invoice_filename
+
+    order = get_object_or_404(
+        Order.objects.prefetch_related('items'), order_number=order_number)
+    if not owns_order(request, order):
+        return redirect('website:order_detail', order_number=order.order_number)
+    response = HttpResponse(build_invoice_pdf(order), content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="{invoice_filename(order)}"'
+    return response
+
+
+RESEND_EMAIL_SECONDS = 60
+
+
+@require_POST
+def order_resend_email(request, order_number):
+    """Send the confirmation (with the tracking link) to the order's email again."""
+    order = get_object_or_404(
+        Order.objects.prefetch_related('items'), order_number=order_number)
+    if not owns_order(request, order):
+        return redirect('website:order_detail', order_number=order.order_number)
+
+    # One resend a minute per order, so the button can't be used to flood an inbox
+    key = f'resent_{order.order_number}'
+    last = request.session.get(key, 0)
+    now = timezone.now().timestamp()
+    if now - last < RESEND_EMAIL_SECONDS:
+        messages.info(request, 'We just sent it — please check your inbox (and spam folder).')
+    elif send_order_confirmation(
+        order,
+        payment_update=(order.is_paid or order.payment_status == Order.PAY_FAILED),
+    ):
+        request.session[key] = now
+        messages.success(request, f'Tracking link and invoice sent to {order.email}.')
+    else:
+        messages.error(request, 'Sorry, we could not send the email right now. Please try again later.')
+    return redirect('website:order_success', order_number=order.order_number)
 
 
 def order_detail(request, order_number):

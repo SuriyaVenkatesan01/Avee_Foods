@@ -1,14 +1,17 @@
 import random
 import string
+from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
 from django.core.validators import (
     FileExtensionValidator, MinValueValidator, RegexValidator,
 )
-from django.db import models
+from django.db import models, transaction
+from django.db.models import Sum
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from django.utils.text import slugify
 
 from avee_foods import storage
@@ -42,13 +45,25 @@ def unique_slug(model, value, instance=None, field='slug', fallback=''):
     return slug
 
 
+def _short_duration(delta):
+    """A timedelta as '5m', '17h 29m' or '2d 3h' for the batch stepper."""
+    minutes = max(0, int(delta.total_seconds() // 60))
+    days, minutes = divmod(minutes, 24 * 60)
+    hours, minutes = divmod(minutes, 60)
+    if days:
+        return f'{days}d {hours}h'
+    if hours:
+        return f'{hours}h {minutes}m'
+    return f'{minutes}m'
+
+
 PRODUCT_DETAILS_TEMPLATE = {
     "highlights": [
-        "Cold pressed in a wooden chekku",
+        "Cold pressed at low temperatures",
         "Zero preservatives, zero refining",
     ],
     "specifications": {
-        "Extraction": "Wooden cold press (chekku)",
+        "Extraction": "Cold-press extraction",
         "Shelf life": "6 months from packing",
         "Packing": "Food grade PET bottle",
     },
@@ -708,12 +723,14 @@ class Order(models.Model):
     STATUS_DELIVERED = 'delivered'
     STATUS_CANCELLED = 'cancelled'
 
+    # Labels match the batch stages, so the dashboard and the customer's
+    # tracking page read the same words.
     STATUS_CHOICES = [
         (STATUS_PENDING, 'Order Placed'),
         (STATUS_CONFIRMED, 'Confirmed'),
-        (STATUS_PACKED, 'Packed'),
-        (STATUS_SHIPPED, 'Shipped'),
-        (STATUS_OUT_FOR_DELIVERY, 'Out for Delivery'),
+        (STATUS_PACKED, 'Packing'),
+        (STATUS_SHIPPED, 'Dispatched'),
+        (STATUS_OUT_FOR_DELIVERY, 'Shipping'),
         (STATUS_DELIVERED, 'Delivered'),
         (STATUS_CANCELLED, 'Cancelled'),
     ]
@@ -802,6 +819,12 @@ class Order(models.Model):
     delivered_at = models.DateTimeField(null=True, blank=True)
     cancelled_reason = models.CharField(max_length=250, blank=True)
     internal_notes = models.TextField(blank=True)
+    batch = models.ForeignKey(
+        'Batch', on_delete=models.SET_NULL, null=True, blank=True, related_name='orders',
+    )
+    # Sequential packing id (AV-100001) given when the order joins its first
+    # batch; order_number stays the customer-facing UQID.
+    batch_order_id = models.CharField('Order ID', max_length=20, blank=True, db_index=True)
 
     placed_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -816,6 +839,11 @@ class Order(models.Model):
         if not self.order_number:
             self.order_number = self.generate_order_number()
         super().save(*args, **kwargs)
+        # Every path that marks an order paid ends here, so batching hooks in
+        # once instead of at each call site. Packed/shipped orders stay out.
+        if (self.payment_status == self.PAY_PAID and self.batch_id is None
+                and self.status in (self.STATUS_PENDING, self.STATUS_CONFIRMED)):
+            Batch.add_paid_order(self)
 
     ORDER_ID_LENGTH = 6
     ORDER_ID_ALPHABET = string.ascii_uppercase + string.digits
@@ -881,6 +909,15 @@ class Order(models.Model):
         return steps
 
     @property
+    def next_status(self):
+        """(value, label) of the next step on the happy path, or None."""
+        i = self.status_index
+        if self.is_cancelled or i < 0 or i + 1 >= len(self.STATUS_FLOW):
+            return None
+        status = self.STATUS_FLOW[i + 1]
+        return status, dict(self.STATUS_CHOICES)[status]
+
+    @property
     def can_cancel(self):
         return self.status in (self.STATUS_PENDING, self.STATUS_CONFIRMED)
 
@@ -935,6 +972,268 @@ class OrderItem(models.Model):
         if self.product and self.product.image:
             return self.product.image.url
         return ''
+
+
+class Batch(models.Model):
+    """Paid orders grouped for packing.
+
+    Paid orders drop into the one open auto batch, which closes once it holds
+    MAX_UNITS product units or MAX_AGE after it opened, whichever comes first.
+    Manual batches are built from hand-picked orders and only close by hand.
+    """
+
+    STATUS_OPEN = 'open'
+    STATUS_CLOSED = 'closed'
+    STATUS_CHOICES = [
+        (STATUS_OPEN, 'Open'),
+        (STATUS_CLOSED, 'Closed'),
+    ]
+
+    CLOSED_FULL = 'full'
+    CLOSED_TIME = 'time'
+    CLOSED_MANUAL = 'manual'
+    CLOSED_REASON_CHOICES = [
+        (CLOSED_FULL, 'Reached 15 units'),
+        (CLOSED_TIME, '1 hour passed'),
+        (CLOSED_MANUAL, 'Closed by hand'),
+    ]
+
+    MAX_UNITS = 15
+    MAX_AGE = timedelta(hours=1)
+
+    # Fulfilment stages a whole batch moves through. They reuse the order
+    # statuses, so moving the batch moves every order (and its tracking page).
+    STAGE_FLOW = Order.STATUS_FLOW[1:]
+    STAGE_CHOICES = Order.STATUS_CHOICES[1:-1]  # Confirmed .. Delivered
+
+    ORDER_ID_PREFIX = 'AV-'
+    ORDER_ID_START = 100001
+
+    batch_number = models.CharField(max_length=20, unique=True, db_index=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_OPEN)
+    stage = models.CharField(max_length=20, choices=STAGE_CHOICES, default=Order.STATUS_CONFIRMED)
+    # {stage: {"at": iso time, "by": email}} -- drives the progress stepper
+    stage_log = models.JSONField(default=dict, blank=True)
+    is_manual = models.BooleanField(default=False)
+    closed_reason = models.CharField(max_length=10, choices=CLOSED_REASON_CHOICES, blank=True)
+    note = models.CharField(max_length=200, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name_plural = 'batches'
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        if not self.batch_number:
+            self.batch_number = self.generate_batch_number()
+        super().save(*args, **kwargs)
+
+    @staticmethod
+    def day_letter(n):
+        """1 -> A, 26 -> Z, 27 -> AA: the batch's place in its day."""
+        letters = ''
+        while n > 0:
+            n, rest = divmod(n - 1, 26)
+            letters = chr(ord('A') + rest) + letters
+        return letters
+
+    @staticmethod
+    def generate_batch_number():
+        """B261027-A: the day it opened plus A, B, C... for that day's batches.
+        The year and month keep it unique; staff see the short `name`."""
+        prefix = f"B{timezone.localdate():%y%m%d}-"
+        count = Batch.objects.filter(batch_number__startswith=prefix).count()
+        while True:
+            count += 1
+            number = f'{prefix}{Batch.day_letter(count)}'
+            if not Batch.objects.filter(batch_number=number).exists():
+                return number
+
+    @property
+    def name(self):
+        """Short label shown on screen: B261027-A -> 27-A."""
+        try:
+            stamp, letter = self.batch_number[1:].split('-', 1)
+            return f'{int(stamp[4:6])}-{letter}'
+        except ValueError:
+            return self.batch_number
+
+    @property
+    def is_open(self):
+        return self.status == self.STATUS_OPEN
+
+    @property
+    def units(self):
+        return OrderItem.objects.filter(order__batch=self).aggregate(
+            total=Sum('quantity'))['total'] or 0
+
+    @property
+    def closes_at(self):
+        if self.is_manual or not self.is_open:
+            return None
+        return self.created_at + self.MAX_AGE
+
+    def product_summary(self):
+        """How many of each product to pack for the whole batch."""
+        return (OrderItem.objects.filter(order__batch=self)
+                .values('product_name', 'variant_label')
+                .annotate(quantity=Sum('quantity'))
+                .order_by('product_name', 'variant_label'))
+
+    def close(self, reason, at=None):
+        self.status = self.STATUS_CLOSED
+        self.closed_reason = reason
+        self.closed_at = at or timezone.now()
+        self.save(update_fields=['status', 'closed_reason', 'closed_at'])
+
+    @classmethod
+    def close_expired(cls):
+        """Close auto batches older than MAX_AGE. Runs on each page load and
+        each new paid order, so no background job is needed."""
+        cutoff = timezone.now() - cls.MAX_AGE
+        for batch in cls.objects.filter(
+                status=cls.STATUS_OPEN, is_manual=False, created_at__lte=cutoff):
+            batch.close(cls.CLOSED_TIME, at=batch.created_at + cls.MAX_AGE)
+
+    @classmethod
+    def add_paid_order(cls, order):
+        with transaction.atomic():
+            cls.close_expired()
+            batch = (cls.objects.select_for_update()
+                     .filter(status=cls.STATUS_OPEN, is_manual=False)
+                     .order_by('created_at').first())
+            if batch is None:
+                batch = cls.objects.create()
+            batch.assign_orders([order])
+            if batch.units >= cls.MAX_UNITS:
+                batch.close(cls.CLOSED_FULL)
+        return batch
+
+    # -- orders joining the batch -------------------------------------------
+    @classmethod
+    def next_order_ids(cls, count):
+        """`count` fresh sequential Order IDs: AV-100001, AV-100002, ..."""
+        last = (Order.objects.filter(batch_order_id__startswith=cls.ORDER_ID_PREFIX)
+                .order_by('-batch_order_id')
+                .values_list('batch_order_id', flat=True).first())
+        start = int(last[len(cls.ORDER_ID_PREFIX):]) + 1 if last else cls.ORDER_ID_START
+        return [f'{cls.ORDER_ID_PREFIX}{n}' for n in range(start, start + count)]
+
+    def assign_orders(self, orders, user=None):
+        """Put orders in this batch, give each an Order ID and confirm it."""
+        orders = list(orders)
+        new_ids = iter(self.next_order_ids(
+            sum(1 for order in orders if not order.batch_order_id)))
+        with transaction.atomic():
+            for order in orders:
+                if not order.batch_order_id:
+                    order.batch_order_id = next(new_ids)
+                order.batch = self
+                # update() rather than save() so Order.save() does not re-enter
+                Order.objects.filter(pk=order.pk).update(
+                    batch=self, batch_order_id=order.batch_order_id)
+                if order.status == Order.STATUS_PENDING:
+                    order.log_event(
+                        Order.STATUS_CONFIRMED,
+                        note='Order confirmed and queued for packing.', user=user)
+        return len(orders)
+
+    # -- fulfilment stage ---------------------------------------------------
+    @property
+    def stage_index(self):
+        return self.STAGE_FLOW.index(self.stage)
+
+    @property
+    def next_stage(self):
+        i = self.stage_index + 1
+        return self.STAGE_CHOICES[i] if i < len(self.STAGE_CHOICES) else None
+
+    @property
+    def previous_stage(self):
+        i = self.stage_index - 1
+        return self.STAGE_CHOICES[i] if i >= 0 else None
+
+    @property
+    def is_completed(self):
+        return self.stage == Order.STATUS_DELIVERED
+
+    def _record_stage(self, stage, user=None):
+        self.stage = stage
+        target = self.STAGE_FLOW.index(stage)
+        # Going back forgets the later steps so the stepper shows them pending
+        log = {s: v for s, v in self.stage_log.items()
+               if s in self.STAGE_FLOW and self.STAGE_FLOW.index(s) < target}
+        log[stage] = {
+            'at': timezone.now().isoformat(),
+            'by': (user.email or user.username) if user and user.is_authenticated else '',
+        }
+        self.stage_log = log
+        self.save(update_fields=['stage', 'stage_log'])
+        # Once packing starts the batch takes no more orders
+        if self.is_open and stage != Order.STATUS_CONFIRMED:
+            self.close(self.CLOSED_MANUAL)
+
+    def set_stage(self, stage, user=None):
+        """Move the whole batch to `stage` and every order with it.
+
+        Going forward lifts each order that is behind the new stage. Going
+        back only returns orders still at the old stage, so orders already
+        moved on one by one (e.g. delivered early) keep their status.
+        """
+        label = dict(self.STAGE_CHOICES)[stage]
+        forward = self.STAGE_FLOW.index(stage) > self.stage_index
+        target = Order.STATUS_FLOW.index(stage)
+        with transaction.atomic():
+            for order in self.orders.exclude(status=Order.STATUS_CANCELLED):
+                if forward and order.status_index < target or (
+                        not forward and order.status == self.stage):
+                    order.log_event(stage, note=f'Your order is now {label}.', user=user)
+            self._record_stage(stage, user)
+
+    def sync_stage(self, user=None):
+        """After orders change one by one, the batch sits at its slowest order."""
+        indexes = [order.status_index
+                   for order in self.orders.exclude(status=Order.STATUS_CANCELLED)]
+        if not indexes:
+            return
+        stage = Order.STATUS_FLOW[max(min(indexes), 1)]
+        if stage != self.stage:
+            self._record_stage(stage, user)
+
+    @property
+    def progress(self):
+        """Stepper rows: each stage with done/current, when, who and the gap
+        since the last stage that has a time."""
+        current = self.stage_index
+        steps, previous = [], None
+        for i, (stage, label) in enumerate(self.STAGE_CHOICES):
+            entry = self.stage_log.get(stage) or {}
+            at = parse_datetime(entry['at']) if entry.get('at') else None
+            by = entry.get('by', '')
+            if i == 0 and at is None:
+                at = self.created_at
+                by = self.created_by.email if self.created_by else 'Auto'
+            if i > current:
+                at, by = None, ''
+            steps.append({
+                'stage': stage,
+                'label': label,
+                'done': i < current or (i == current and self.is_completed),
+                'current': i == current,
+                'at': at,
+                'by': by,
+                'gap': _short_duration(at - previous) if at and previous else '',
+            })
+            # Skipped stages have no time; measure the next gap from the last real one
+            previous = at or previous
+        return steps
 
 
 class OrderEvent(models.Model):

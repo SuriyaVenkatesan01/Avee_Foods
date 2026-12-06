@@ -3,40 +3,362 @@
 {% block title %}Gallery - Dashboard{% endblock %}
 
 {% block content %}
+<style>
+    .gallery-toolbar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
+    .gallery-search { position: relative; flex: 1 1 260px; max-width: 420px; }
+    .gallery-search input { padding-left: 2.3rem; }
+    .gallery-search svg {
+        position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%);
+        width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2; pointer-events: none;
+    }
+
+    /* 2 per row on phones, as many 220px tiles as fit on desktop */
+    .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; }
+
+    .g-card {
+        background: white; border-radius: 10px; overflow: hidden; border: 1px solid var(--border);
+        display: flex; flex-direction: column; transition: box-shadow 0.2s, transform 0.2s;
+    }
+    .g-card:hover { box-shadow: 0 8px 20px rgba(0,0,0,0.1); transform: translateY(-2px); }
+
+    .g-thumb {
+        position: relative; aspect-ratio: 4 / 3; background: var(--light); border: none; padding: 0;
+        cursor: zoom-in; overflow: hidden; display: block; width: 100%;
+    }
+    .g-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.35s; }
+    .g-card:hover .g-thumb img { transform: scale(1.05); }
+    .g-thumb .g-zoom {
+        position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+        background: rgba(22,58,32,0.35); color: white; font-size: 1.5rem; opacity: 0; transition: opacity 0.2s;
+    }
+    .g-card:hover .g-zoom { opacity: 1; }
+    .g-empty-thumb { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--muted); font-size: 0.85rem; }
+
+    .g-body { padding: 0.75rem 0.85rem 0.85rem; display: flex; flex-direction: column; gap: 0.3rem; flex: 1; }
+    .g-title { font-size: 0.98rem; font-weight: 700; color: var(--dark); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .g-desc {
+        font-size: 0.82rem; color: var(--muted); line-height: 1.4;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .g-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: auto; padding-top: 0.5rem; }
+    .g-date { font-size: 0.75rem; color: var(--muted); }
+    .g-actions { display: flex; gap: 0.35rem; }
+    .g-icon {
+        width: 32px; height: 32px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
+        border: 1px solid var(--border); background: white; color: var(--dark); text-decoration: none;
+    }
+    .g-icon svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .g-icon:hover { background: var(--light); }
+    button.g-icon { cursor: pointer; font: inherit; }
+    .g-actions form { display: contents; }
+
+    /* Pop-up image picker with a large preview */
+    .g-drop {
+        position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9;
+        border: 2px dashed var(--border); border-radius: 10px; background: var(--light); overflow: hidden;
+        cursor: pointer; text-align: center; margin-bottom: 0.35rem; transition: border-color 0.2s, background 0.2s;
+    }
+    .g-drop:hover, .g-drop.drag { border-color: var(--accent); background: #fdf6e3; }
+    .is-invalid .g-drop { border-color: var(--danger); }
+    .g-drop input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; z-index: 2; }
+    .g-drop img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .g-drop-empty { display: flex; flex-direction: column; gap: 0.25rem; align-items: center; color: var(--dark); padding: 1rem; }
+    .g-drop-change {
+        position: absolute; bottom: 0.6rem; left: 50%; transform: translateX(-50%); z-index: 1;
+        background: rgba(0,0,0,0.65); color: white; font-size: 0.8rem; padding: 0.3rem 0.75rem; border-radius: 999px; white-space: nowrap;
+    }
+    .g-drop:not(.has-image) .g-drop-change, .g-drop.has-image .g-drop-empty { display: none; }
+    .g-icon.danger { color: var(--danger); }
+    .g-icon.danger:hover { background: #f8e1de; border-color: #f5c6cb; }
+
+    .g-none { display: none; text-align: center; padding: 2rem; color: var(--muted); }
+
+    /* Lightbox */
+    .lightbox {
+        position: fixed; inset: 0; z-index: 300; background: rgba(10,20,12,0.92);
+        display: none; flex-direction: column; align-items: center; justify-content: center; padding: 1rem;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: min(1100px, 100%); max-height: 75vh; object-fit: contain; border-radius: 6px; }
+    .lb-caption { color: white; text-align: center; margin-top: 0.85rem; max-width: 700px; }
+    .lb-caption strong { display: block; font-size: 1.05rem; }
+    .lb-caption span { font-size: 0.88rem; opacity: 0.75; }
+    .lb-btn {
+        position: absolute; background: rgba(255,255,255,0.12); color: white; border: none; cursor: pointer;
+        width: 44px; height: 44px; border-radius: 50%; font-size: 1.4rem; display: flex; align-items: center; justify-content: center;
+    }
+    .lb-btn:hover { background: rgba(255,255,255,0.25); }
+    .lb-close { top: 1rem; right: 1rem; }
+    .lb-prev { left: 1rem; top: 50%; transform: translateY(-50%); }
+    .lb-next { right: 1rem; top: 50%; transform: translateY(-50%); }
+    .lb-count { position: absolute; top: 1.4rem; left: 1.25rem; color: rgba(255,255,255,0.7); font-size: 0.85rem; }
+
+    @media (max-width: 640px) {
+        .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
+        .gallery-search { max-width: none; }
+        .g-body { padding: 0.6rem 0.65rem 0.7rem; }
+        .g-title { font-size: 0.88rem; }
+        .g-desc { display: none; }
+        .g-foot { flex-wrap: wrap; }
+        .g-icon { width: 30px; height: 30px; }
+        .lb-prev, .lb-next { top: auto; bottom: 1rem; transform: none; }
+    }
+</style>
+
 <div class="page-header">
-    <h1 class="page-title">📸 Gallery</h1>
-    <a href="{% url 'dashboard:gallery_add' %}" class="btn">+ Upload Image</a>
+    <div>
+        <h1 class="page-title">📸 Gallery</h1>
+        <p class="small-muted">{{ images|length }} image{{ images|length|pluralize }} shown on the website's gallery page.</p>
+    </div>
+    <a href="{% url 'dashboard:gallery_add' %}" class="btn" data-gallery-add>+ Upload Image</a>
 </div>
 
 {% if images %}
-    <div class="card-grid">
+    <div class="gallery-toolbar">
+        <label class="gallery-search">
+            <span class="sr-only">Search images</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="search" id="g-search" placeholder="Search by title or description…" autocomplete="off">
+        </label>
+        <span class="small-muted" id="g-count">{{ images|length }} image{{ images|length|pluralize }}</span>
+    </div>
+
+    <div class="gallery-grid" id="gallery-grid">
         {% for image in images %}
-            <div style="background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-                <div style="width: 100%; aspect-ratio: 4 / 3; background-color: #ecf0f1; display: flex; align-items: center; justify-content: center; overflow: hidden;">
+            <article class="g-card" data-search="{{ image.title|lower }} {{ image.description|lower }}">
+                <button type="button" class="g-thumb" data-index="{{ forloop.counter0 }}"
+                        {% if image.image %}data-src="{{ image.image.url }}"{% endif %}
+                        data-title="{{ image.title }}" data-desc="{{ image.description }}"
+                        aria-label="View {{ image.title }}">
                     {% if image.image %}
-                        <img src="{{ image.image.url }}" alt="{{ image.title }}" style="width: 100%; height: 100%; object-fit: cover;">
+                        <img src="{{ image.image.url }}" alt="{{ image.title }}" loading="lazy">
+                        <span class="g-zoom" aria-hidden="true">🔍</span>
                     {% else %}
-                        <span style="color: #95a5a6;">No Image</span>
+                        <span class="g-empty-thumb">No image</span>
                     {% endif %}
-                </div>
-                <div style="padding: 1rem;">
-                    <h3 style="margin-bottom: 0.5rem; font-size: 1.1rem;">{{ image.title }}</h3>
-                    {% if image.description %}
-                        <p style="font-size: 0.9rem; color: #7f8c8d; margin-bottom: 0.5rem;">{{ image.description|truncatewords:15 }}</p>
-                    {% endif %}
-                    <small style="color: #95a5a6;">{{ image.created_at|date:"d M Y" }}</small>
-                    <div class="action-buttons" style="margin-top: 1rem;">
-                        <a href="{% url 'dashboard:gallery_edit' image.pk %}" class="btn btn-secondary btn-small">Edit</a>
-                        <a href="{% url 'dashboard:gallery_delete' image.pk %}" class="btn btn-danger btn-small">Delete</a>
+                </button>
+                <div class="g-body">
+                    <div class="g-title" title="{{ image.title }}">{{ image.title }}</div>
+                    {% if image.description %}<div class="g-desc">{{ image.description }}</div>{% endif %}
+                    <div class="g-foot">
+                        <span class="g-date">{{ image.created_at|date:"d M Y" }}</span>
+                        <div class="g-actions">
+                            <a href="{% url 'dashboard:gallery_edit' image.pk %}" class="g-icon" title="Edit"
+                               data-gallery-edit="{% url 'dashboard:gallery_edit' image.pk %}"
+                               data-title="{{ image.title }}" data-desc="{{ image.description }}"
+                               data-image="{% if image.image %}{{ image.image.url }}{% endif %}">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                                <span class="sr-only">Edit {{ image.title }}</span>
+                            </a>
+                            <form method="post" action="{% url 'dashboard:gallery_delete' image.pk %}"
+                                  onsubmit="return confirm('Delete &quot;{{ image.title|escapejs }}&quot; from the gallery?');">
+                                {% csrf_token %}
+                                <button type="submit" class="g-icon danger" title="Delete">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+                                    <span class="sr-only">Delete {{ image.title }}</span>
+                                </button>
+                            </form>
+                        </div>
                     </div>
                 </div>
-            </div>
+            </article>
         {% endfor %}
     </div>
+    <div class="g-none panel" id="g-none">No images match your search.</div>
+
+    <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Image preview">
+        <span class="lb-count" id="lb-count"></span>
+        <button type="button" class="lb-btn lb-close" id="lb-close" aria-label="Close">✕</button>
+        <button type="button" class="lb-btn lb-prev" id="lb-prev" aria-label="Previous image">‹</button>
+        <img id="lb-img" src="" alt="">
+        <div class="lb-caption"><strong id="lb-title"></strong><span id="lb-desc"></span></div>
+        <button type="button" class="lb-btn lb-next" id="lb-next" aria-label="Next image">›</button>
+    </div>
+
+    <script>
+        (function () {
+            // ---- search ----
+            var search = document.getElementById('g-search');
+            var cards = Array.prototype.slice.call(document.querySelectorAll('.g-card'));
+            var count = document.getElementById('g-count');
+            var none = document.getElementById('g-none');
+            search.addEventListener('input', function () {
+                var q = search.value.trim().toLowerCase();
+                var shown = 0;
+                cards.forEach(function (card) {
+                    var match = !q || card.dataset.search.indexOf(q) >= 0;
+                    card.style.display = match ? '' : 'none';
+                    if (match) shown++;
+                });
+                count.textContent = shown + ' image' + (shown === 1 ? '' : 's');
+                none.style.display = shown ? 'none' : 'block';
+            });
+
+            // ---- lightbox: only through visible cards that have an image ----
+            var box = document.getElementById('lightbox');
+            var img = document.getElementById('lb-img');
+            var current = [];
+            var at = 0;
+
+            function show(i) {
+                at = (i + current.length) % current.length;
+                var t = current[at];
+                img.src = t.dataset.src;
+                img.alt = t.dataset.title;
+                document.getElementById('lb-title').textContent = t.dataset.title;
+                document.getElementById('lb-desc').textContent = t.dataset.desc || '';
+                document.getElementById('lb-count').textContent = (at + 1) + ' / ' + current.length;
+            }
+
+            function close() { box.classList.remove('open'); document.body.style.overflow = ''; }
+
+            document.querySelectorAll('.g-thumb[data-src]').forEach(function (thumb) {
+                thumb.addEventListener('click', function () {
+                    current = Array.prototype.slice.call(document.querySelectorAll('.g-thumb[data-src]'))
+                        .filter(function (t) { return t.closest('.g-card').style.display !== 'none'; });
+                    box.classList.add('open');
+                    document.body.style.overflow = 'hidden';
+                    show(current.indexOf(thumb));
+                });
+            });
+
+            document.getElementById('lb-close').addEventListener('click', close);
+            document.getElementById('lb-prev').addEventListener('click', function () { show(at - 1); });
+            document.getElementById('lb-next').addEventListener('click', function () { show(at + 1); });
+            box.addEventListener('click', function (e) { if (e.target === box) close(); });
+            document.addEventListener('keydown', function (e) {
+                if (!box.classList.contains('open')) return;
+                if (e.key === 'Escape') close();
+                if (e.key === 'ArrowLeft') show(at - 1);
+                if (e.key === 'ArrowRight') show(at + 1);
+            });
+        })();
+    </script>
 {% else %}
     <div class="empty-state">
-        <p style="font-size: 1.2rem; margin-bottom: 1rem;">📭 No images in gallery</p>
-        <a href="{% url 'dashboard:gallery_add' %}" class="btn">Upload Your First Image</a>
+        <p style="font-size: 2.5rem; margin-bottom: 0.5rem;">🖼️</p>
+        <p style="font-size: 1.2rem; margin-bottom: 0.5rem;">No images in the gallery yet</p>
+        <p style="margin-bottom: 1.25rem;">Photos you upload here appear on the website's gallery page.</p>
+        <a href="{% url 'dashboard:gallery_add' %}" class="btn" data-gallery-add>Upload your first image</a>
     </div>
 {% endif %}
+
+<!-- Add / edit pop-up. The server opens it (is-open) for a direct link or a
+     submit with errors; otherwise the buttons above fill and open it in place. -->
+<div class="modal{% if modal_open %} is-open{% endif %}" id="gallery-modal"
+     data-close-url="{% url 'dashboard:gallery_list' %}"
+     role="dialog" aria-modal="true" aria-labelledby="gallery-modal-title">
+    <div class="modal-dialog">
+        <form method="post" enctype="multipart/form-data" novalidate id="gallery-form"
+              action="{% if gallery %}{% url 'dashboard:gallery_edit' gallery.pk %}{% else %}{% url 'dashboard:gallery_add' %}{% endif %}">
+            {% csrf_token %}
+
+            <div class="modal-head">
+                <h2 id="gallery-modal-title">{% if gallery %}✏️ Edit image{% else %}📸 Upload image{% endif %}</h2>
+                <button type="button" class="modal-close" data-modal-close aria-label="Close">&times;</button>
+            </div>
+
+            <div class="modal-body">
+                <div class="form-group{% if errors.image %} is-invalid{% endif %}">
+                    <label for="g-image">Image <span data-required-mark>{% if not gallery %}*{% endif %}</span></label>
+                    <label class="g-drop{% if gallery and gallery.image %} has-image{% endif %}" id="g-drop">
+                        <input type="file" id="g-image" name="image" accept="image/*">
+                        <img id="g-preview" alt="" {% if gallery and gallery.image %}src="{{ gallery.image.url }}"{% else %}hidden{% endif %}>
+                        <span class="g-drop-empty">
+                            <span style="font-size: 2rem;">🖼️</span>
+                            <strong>Click or drop an image here</strong>
+                            <span class="small-muted">JPG, PNG or WebP</span>
+                        </span>
+                        <span class="g-drop-change">Click or drop to change</span>
+                    </label>
+                    <span class="small-muted" id="g-file-name">{% if gallery %}Leave empty to keep the current image.{% endif %}</span>
+                    {% if errors.image %}<span class="field-error" data-error>{{ errors.image }}</span>{% endif %}
+                </div>
+
+                <div class="form-group{% if errors.title %} is-invalid{% endif %}">
+                    <label for="g-title">Title *</label>
+                    <input type="text" id="g-title" name="title" value="{{ data.title }}" maxlength="200" required
+                           placeholder="e.g. Cold pressing at our mill">
+                    {% if errors.title %}<span class="field-error" data-error>{{ errors.title }}</span>{% endif %}
+                </div>
+
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="g-desc">Description</label>
+                    <textarea id="g-desc" name="description" rows="3"
+                              placeholder="Optional — shown under the photo on the website">{{ data.description }}</textarea>
+                </div>
+            </div>
+
+            <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+                <button type="submit" class="btn" id="g-submit">{% if gallery %}Save changes{% else %}Upload image{% endif %}</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    // Fill the pop-up for add or edit without leaving the page
+    (function () {
+        var modal = document.getElementById('gallery-modal');
+        var form = document.getElementById('gallery-form');
+        var drop = document.getElementById('g-drop');
+        var input = document.getElementById('g-image');
+        var preview = document.getElementById('g-preview');
+        var fileName = document.getElementById('g-file-name');
+        var addUrl = '{% url "dashboard:gallery_add" %}';
+
+        function setPreview(src) {
+            preview.hidden = !src;
+            if (src) preview.src = src; else preview.removeAttribute('src');
+            drop.classList.toggle('has-image', !!src);
+        }
+
+        function fill(mode, link) {
+            var edit = mode === 'edit';
+            form.action = edit ? link.dataset.galleryEdit : addUrl;
+            form.reset();
+            document.getElementById('g-title').value = edit ? link.dataset.title : '';
+            document.getElementById('g-desc').value = edit ? link.dataset.desc : '';
+            document.getElementById('gallery-modal-title').textContent = edit ? '✏️ Edit image' : '📸 Upload image';
+            document.getElementById('g-submit').textContent = edit ? 'Save changes' : 'Upload image';
+            modal.querySelector('[data-required-mark]').textContent = edit ? '' : '*';
+            fileName.textContent = edit ? 'Leave empty to keep the current image.' : '';
+            setPreview(edit ? link.dataset.image : '');
+            // Drop errors left from an earlier failed submit
+            modal.querySelectorAll('[data-error]').forEach(function (el) { el.remove(); });
+            modal.querySelectorAll('.is-invalid').forEach(function (el) { el.classList.remove('is-invalid'); });
+
+            modal.classList.add('is-open');
+            document.body.style.overflow = 'hidden';
+            setTimeout(function () { document.getElementById('g-title').focus(); }, 50);
+        }
+
+        document.addEventListener('click', function (e) {
+            var add = e.target.closest('[data-gallery-add]');
+            var edit = e.target.closest('[data-gallery-edit]');
+            if (!add && !edit) return;
+            e.preventDefault();
+            fill(edit ? 'edit' : 'add', edit);
+        });
+
+        function showFile(file) {
+            if (!file || file.type.indexOf('image/') !== 0) return;
+            setPreview(URL.createObjectURL(file));
+            fileName.textContent = file.name + ' · ' + Math.round(file.size / 1024) + ' KB';
+        }
+        input.addEventListener('change', function () { showFile(input.files[0]); });
+        ['dragenter', 'dragover'].forEach(function (type) {
+            drop.addEventListener(type, function (e) { e.preventDefault(); drop.classList.add('drag'); });
+        });
+        ['dragleave', 'drop'].forEach(function (type) {
+            drop.addEventListener(type, function (e) { e.preventDefault(); drop.classList.remove('drag'); });
+        });
+        drop.addEventListener('drop', function (e) {
+            if (!e.dataTransfer.files.length) return;
+            input.files = e.dataTransfer.files;
+            showFile(input.files[0]);
+        });
+    })();
+</script>
 {% endblock %}

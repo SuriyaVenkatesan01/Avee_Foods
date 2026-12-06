@@ -4,142 +4,517 @@
 {% block title %}Checkout - Avee Foods{% endblock %}
 {% block meta_robots %}noindex, nofollow{% endblock %}
 
+{% block head_extra %}
+<style>
+    /* ---------- Progress steps ---------- */
+    .co-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+        margin-bottom: clamp(1rem, 3vw, 1.5rem);
+    }
+
+    .co-head .page-title {
+        margin: 0;
+    }
+
+    .co-steps {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        font-size: 0.85rem;
+        color: var(--muted);
+    }
+
+    .co-steps li {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        white-space: nowrap;
+    }
+
+    .co-steps li + li::before {
+        content: '';
+        width: 24px;
+        height: 2px;
+        background: var(--border);
+        margin-right: 0.2rem;
+    }
+
+    .co-steps .dot {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--light);
+        font-size: 0.75rem;
+        font-weight: 700;
+    }
+
+    .co-steps .is-done .dot { background: var(--green); color: #fff; }
+    .co-steps .is-done a { color: var(--muted); }
+    .co-steps .is-current { color: var(--dark); font-weight: 700; }
+    .co-steps .is-current .dot { background: var(--dark); color: var(--accent-light); }
+
+    /* ---------- Form cards ---------- */
+    .co-grid {
+        grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+    }
+
+    .co-main {
+        display: grid;
+        gap: clamp(1rem, 3vw, 1.5rem);
+        min-width: 0;
+    }
+
+    .co-card {
+        background: #fff;
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        padding: clamp(1.1rem, 3.5vw, 1.6rem);
+    }
+
+    .co-card-title {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        font-size: 1.1rem;
+        color: var(--dark);
+        margin: 0 0 1.1rem;
+    }
+
+    .co-card-title .num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: var(--dark);
+        color: var(--accent-light);
+        font-size: 0.85rem;
+    }
+
+    .co-hint {
+        font-size: 0.8rem;
+        color: var(--muted);
+    }
+
+    .form-field.has-error input,
+    .form-field.has-error select {
+        border-color: var(--danger);
+    }
+
+    .co-card input:focus,
+    .co-card select:focus {
+        outline: none;
+        border-color: var(--dark);
+        box-shadow: 0 0 0 3px rgba(31, 77, 43, 0.15);
+    }
+
+    /* ---------- Payment options ---------- */
+    .co-card .pay-option {
+        align-items: center;
+        margin-bottom: 0.6rem;
+    }
+
+    .pay-option-icon {
+        flex: 0 0 auto;
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        background: var(--light);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.4rem;
+    }
+
+    .pay-option-text {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .pay-option-text strong {
+        color: var(--dark);
+    }
+
+    .pay-option-text small {
+        display: block;
+        font-size: 0.85rem;
+        color: var(--muted);
+    }
+
+    .co-test-note {
+        display: flex;
+        gap: 0.5rem;
+        align-items: flex-start;
+        margin-top: 0.75rem;
+        padding: 0.7rem 0.85rem;
+        border: 1px dashed var(--accent);
+        border-radius: 8px;
+        background: #fffaf0;
+        font-size: 0.85rem;
+        color: var(--accent-text);
+    }
+
+    /* ---------- Summary ---------- */
+    .co-items {
+        display: grid;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid var(--light);
+        max-height: 340px;
+        overflow-y: auto;
+    }
+
+    .co-item {
+        display: grid;
+        grid-template-columns: 52px minmax(0, 1fr) auto;
+        gap: 0.75rem;
+        align-items: center;
+    }
+
+    .co-item-thumb {
+        position: relative;
+        width: 52px;
+        height: 52px;
+        border-radius: 8px;
+        background: var(--light);
+        border: 1px solid var(--border);
+    }
+
+    .co-item-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 7px;
+    }
+
+    .co-item-qty {
+        position: absolute;
+        top: -7px;
+        right: -7px;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: var(--dark);
+        color: #fff;
+        font-size: 0.72rem;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .co-item-name {
+        min-width: 0;
+        font-size: 0.92rem;
+        line-height: 1.3;
+    }
+
+    .co-item-name strong {
+        display: block;
+        color: var(--dark);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .co-item-name span {
+        font-size: 0.8rem;
+        color: var(--muted);
+    }
+
+    .co-item-price {
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .co-free {
+        margin: 0.25rem 0 0.5rem;
+        padding: 0.55rem 0.75rem;
+        border-radius: 8px;
+        background: #eaf4ec;
+        color: var(--green-dark);
+        font-size: 0.85rem;
+    }
+
+    .co-place {
+        min-height: 50px;
+        font-size: 1.05rem;
+    }
+
+    .co-secure {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        margin-top: 0.6rem;
+        font-size: 0.8rem;
+        color: var(--muted);
+    }
+
+    /* ---------- Mobile ---------- */
+    .co-bar { display: none; }
+
+    @media (max-width: 900px) {
+        .co-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .co-items {
+            max-height: none;
+        }
+    }
+
+    @media (max-width: 640px) {
+        .co-head {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.6rem;
+        }
+
+        .co-steps li + li::before {
+            width: 14px;
+        }
+
+        /* Two short fields share a row even on phones */
+        .co-pair {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            gap: 0.75rem;
+        }
+
+        /* Total and Place Order always in reach */
+        .co-bar {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 90;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.65rem var(--page-x) calc(0.65rem + env(safe-area-inset-bottom));
+            background: rgba(255, 255, 255, 0.97);
+            box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.12);
+        }
+
+        .co-bar-total {
+            flex: 1 1 auto;
+            line-height: 1.2;
+        }
+
+        .co-bar-total span {
+            display: block;
+            font-size: 0.75rem;
+            color: var(--muted);
+        }
+
+        .co-bar-total strong {
+            font-size: 1.2rem;
+            color: var(--dark);
+        }
+
+        .co-bar .btn {
+            flex: 0 0 auto;
+            min-height: 46px;
+        }
+
+        .co-bar-spacer {
+            height: 80px;
+        }
+    }
+
+    @media (min-width: 641px) {
+        .co-pair {
+            display: contents;
+        }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="container">
-    <h1 class="page-title">Checkout</h1>
+    <div class="co-head">
+        <h1 class="page-title">Checkout</h1>
+        <ol class="co-steps" aria-label="Checkout progress">
+            <li class="is-done"><span class="dot">✓</span><a href="{% url 'website:cart_detail' %}">Cart</a></li>
+            <li class="is-current" aria-current="step"><span class="dot">2</span>Details</li>
+            <li><span class="dot">3</span>Payment</li>
+        </ol>
+    </div>
 
-    <form method="post" novalidate>
+    <form method="post" novalidate id="checkout-form">
         {% csrf_token %}
-        <div class="shop-grid">
-            <!-- ============ CUSTOMER + ADDRESS ============ -->
-            <div class="detail-section">
-                <h2 class="section-title" style="font-size:1.2rem;">1. Who is receiving this order?</h2>
-                <div class="form-grid" style="margin-bottom:2rem;">
-                    <div class="form-field">
-                        <label for="full_name" class="required">Full name</label>
-                        <input type="text" id="full_name" name="full_name" class="field-input"
-                               value="{{ data.full_name|default:'' }}"
-                               placeholder="Full name as on the address" required>
-                        {% if errors.full_name %}<span class="field-error">{{ errors.full_name }}</span>{% endif %}
+        <div class="shop-grid co-grid">
+            <div class="co-main">
+                <!-- ============ 1. CONTACT ============ -->
+                <section class="co-card">
+                    <h2 class="co-card-title"><span class="num">1</span> Contact details</h2>
+                    <div class="form-grid">
+                        <div class="form-field full{% if errors.full_name %} has-error{% endif %}">
+                            <label for="full_name" class="required">Full name</label>
+                            <input type="text" id="full_name" name="full_name" class="field-input"
+                                   value="{{ data.full_name|default:'' }}" autocomplete="name"
+                                   placeholder="Full name as on the address" required>
+                            {% if errors.full_name %}<span class="field-error">{{ errors.full_name }}</span>{% endif %}
+                        </div>
+
+                        <div class="form-field{% if errors.phone %} has-error{% endif %}">
+                            <label for="phone" class="required">Mobile number</label>
+                            <input type="tel" id="phone" name="phone" class="field-input"
+                                   value="{{ data.phone|default:'' }}" inputmode="numeric" maxlength="10"
+                                   autocomplete="tel-national" placeholder="10 digit mobile number" required>
+                            {% if errors.phone %}<span class="field-error">{{ errors.phone }}</span>{% endif %}
+                            <span class="co-hint">For delivery updates and tracking.</span>
+                        </div>
+
+                        <div class="form-field{% if errors.email %} has-error{% endif %}">
+                            <label for="email" class="required">Email</label>
+                            <input type="email" id="email" name="email" class="field-input"
+                                   value="{{ data.email|default:'' }}" autocomplete="email" inputmode="email"
+                                   placeholder="you@example.com" required>
+                            {% if errors.email %}<span class="field-error">{{ errors.email }}</span>{% endif %}
+                            <span class="co-hint">Your confirmation and tracking code go here.</span>
+                        </div>
                     </div>
+                </section>
 
-                    <div class="form-field">
-                        <label for="phone" class="required">Mobile number</label>
-                        <input type="tel" id="phone" name="phone" class="field-input"
-                               value="{{ data.phone|default:'' }}" inputmode="numeric" maxlength="10"
-                               placeholder="10 digit mobile number" required>
-                        {% if errors.phone %}<span class="field-error">{{ errors.phone }}</span>{% endif %}
-                        <span style="font-size:0.8rem; color:var(--muted);">
-                            Used for delivery updates and order tracking.
-                        </span>
+                <!-- ============ 2. ADDRESS ============ -->
+                <section class="co-card">
+                    <h2 class="co-card-title"><span class="num">2</span> Delivery address</h2>
+                    <div class="form-grid">
+                        <div class="form-field full{% if errors.address_line1 %} has-error{% endif %}">
+                            <label for="address_line1" class="required">House / flat no., street</label>
+                            <input type="text" id="address_line1" name="address_line1" class="field-input"
+                                   value="{{ data.address_line1|default:'' }}" autocomplete="address-line1"
+                                   placeholder="House / flat no., street name" required>
+                            {% if errors.address_line1 %}<span class="field-error">{{ errors.address_line1 }}</span>{% endif %}
+                        </div>
+
+                        <div class="form-field full">
+                            <label for="address_line2">Area / locality</label>
+                            <input type="text" id="address_line2" name="address_line2" class="field-input"
+                                   value="{{ data.address_line2|default:'' }}" autocomplete="address-line2"
+                                   placeholder="Area, locality (optional)">
+                        </div>
+
+                        <div class="form-field{% if errors.city %} has-error{% endif %}">
+                            <label for="city" class="required">City / town / village</label>
+                            <input type="text" id="city" name="city" class="field-input"
+                                   value="{{ data.city|default:'' }}" autocomplete="address-level2"
+                                   placeholder="City / town / village" required>
+                            {% if errors.city %}<span class="field-error">{{ errors.city }}</span>{% endif %}
+                        </div>
+
+                        <div class="form-field">
+                            <label for="district">District</label>
+                            <input type="text" id="district" name="district" class="field-input"
+                                   value="{{ data.district|default:'' }}" placeholder="District">
+                        </div>
+
+                        <div class="co-pair">
+                            <div class="form-field{% if errors.state %} has-error{% endif %}">
+                                <label for="state" class="required">State</label>
+                                <select id="state" name="state" autocomplete="address-level1" required>
+                                    {% for state in states %}
+                                        <option value="{{ state }}" {% if data.state == state %}selected{% endif %}>
+                                            {{ state }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                                {% if errors.state %}<span class="field-error">{{ errors.state }}</span>{% endif %}
+                            </div>
+
+                            <div class="form-field{% if errors.pincode %} has-error{% endif %}">
+                                <label for="pincode" class="required">PIN code</label>
+                                <input type="text" id="pincode" name="pincode" class="field-input"
+                                       value="{{ data.pincode|default:'' }}" inputmode="numeric" maxlength="6"
+                                       autocomplete="postal-code" placeholder="6 digits" required>
+                                {% if errors.pincode %}<span class="field-error">{{ errors.pincode }}</span>{% endif %}
+                            </div>
+                        </div>
                     </div>
+                </section>
 
+                <!-- ============ 3. PAYMENT ============ -->
+                <section class="co-card">
+                    <h2 class="co-card-title"><span class="num">3</span> Payment method</h2>
+                    {% if errors.payment_method %}
+                        <div class="alert alert-error">{{ errors.payment_method }}</div>
+                    {% endif %}
 
-                    <div class="form-field">
-                        <label for="email" class="required">Email</label>
-                        <input type="email" id="email" name="email" class="field-input"
-                               value="{{ data.email|default:'' }}"
-                               placeholder="For your confirmation and tracking code" required>
-                        {% if errors.email %}<span class="field-error">{{ errors.email }}</span>{% endif %}
-                    </div>
-                </div>
-
-                <h2 class="section-title" style="font-size:1.2rem;">2. Delivery address</h2>
-                <div class="form-grid" style="margin-bottom:2rem;">
-                    <div class="form-field full">
-                        <label for="address_line1" class="required">House / flat no., street</label>
-                        <input type="text" id="address_line1" name="address_line1" class="field-input"
-                               value="{{ data.address_line1|default:'' }}"
-                               placeholder="House / flat no., street name" required>
-                        {% if errors.address_line1 %}<span class="field-error">{{ errors.address_line1 }}</span>{% endif %}
-                    </div>
-
-                    <div class="form-field full">
-                        <label for="address_line2">Area / locality</label>
-                        <input type="text" id="address_line2" name="address_line2" class="field-input"
-                               value="{{ data.address_line2|default:'' }}"
-                               placeholder="Area, locality (optional)">
-                    </div>
-
-
-                    <div class="form-field">
-                        <label for="city" class="required">City / town / village</label>
-                        <input type="text" id="city" name="city" class="field-input"
-                               value="{{ data.city|default:'' }}" placeholder="City / town / village" required>
-                        {% if errors.city %}<span class="field-error">{{ errors.city }}</span>{% endif %}
-                    </div>
-
-                    <div class="form-field">
-                        <label for="district">District</label>
-                        <input type="text" id="district" name="district" class="field-input"
-                               value="{{ data.district|default:'' }}" placeholder="District">
-                    </div>
-
-                    <div class="form-field">
-                        <label for="state" class="required">State</label>
-                        <select id="state" name="state" required>
-                            {% for state in states %}
-                                <option value="{{ state }}" {% if data.state == state %}selected{% endif %}>
-                                    {{ state }}
-                                </option>
-                            {% endfor %}
-                        </select>
-                        {% if errors.state %}<span class="field-error">{{ errors.state }}</span>{% endif %}
-                    </div>
-
-                    <div class="form-field">
-                        <label for="pincode" class="required">PIN code</label>
-                        <input type="text" id="pincode" name="pincode" class="field-input"
-                               value="{{ data.pincode|default:'' }}" inputmode="numeric" maxlength="6"
-                               placeholder="6 digit PIN code" required>
-                        {% if errors.pincode %}<span class="field-error">{{ errors.pincode }}</span>{% endif %}
-                    </div>
-
-                </div>
-
-                <h2 class="section-title" style="font-size:1.2rem;">3. Payment method</h2>
-                {% if errors.payment_method %}
-                    <div class="alert alert-error">{{ errors.payment_method }}</div>
-                {% endif %}
-
-                {% for method in payment_methods %}
-                    <label class="pay-option">
-                        <input type="radio" name="payment_method" value="{{ method.value }}"
-                               {% if data.payment_method == method.value %}checked{% endif %} required>
-                        <span>
-                            <strong>{{ method.label }}</strong>
-                            <span style="display:block; font-size:0.88rem; color:var(--muted);">
-                                {{ method.hint }}
+                    {% for method in payment_methods %}
+                        <label class="pay-option">
+                            <input type="radio" name="payment_method" value="{{ method.value }}"
+                                   {% if data.payment_method == method.value %}checked{% endif %} required>
+                            <span class="pay-option-icon" aria-hidden="true">📲</span>
+                            <span class="pay-option-text">
+                                <strong>{{ method.label }}</strong>
+                                <small>{{ method.hint }}</small>
                             </span>
-                        </span>
-                    </label>
-                {% endfor %}
+                        </label>
+                    {% endfor %}
+
+                    {% if test_mode %}
+                        <div class="co-test-note">
+                            <span aria-hidden="true">🧪</span>
+                            <span><strong>Test mode is on.</strong> After you place the order, the payment
+                            page shows test buttons (successful, submitted, failed). No real money moves.</span>
+                        </div>
+                    {% endif %}
+                </section>
             </div>
 
             <!-- ============ ORDER SUMMARY ============ -->
             <aside class="summary-card">
-                <h2 class="section-title" style="font-size:1.2rem;">Your order</h2>
+                <h2 class="co-card-title" style="margin-bottom:1rem;">
+                    🛒 Your order
+                    <span class="co-hint" style="font-weight:normal; margin-left:auto;">
+                        {{ cart_obj.total_quantity }} item{{ cart_obj.total_quantity|pluralize }}
+                    </span>
+                </h2>
 
-                <table class="order-table" style="margin-bottom:0.75rem;">
-                    <tbody>
-                        {% for item in cart_obj.line_items %}
-                            <tr>
-                                <td>
-                                    <strong>{{ item.variant.product.name }}</strong><br>
-                                    <span style="font-size:0.85rem; color:var(--muted);">
-                                        {{ item.variant.label }} × {{ item.quantity }}
-                                    </span>
-                                </td>
-                                <td class="num">₹{{ item.line_total|inr }}</td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                <div class="co-items">
+                    {% for item in cart_obj.line_items %}
+                        <div class="co-item">
+                            <span class="co-item-thumb">
+                                {% if item.variant.product.image %}
+                                    <img src="{{ item.variant.product.image.url }}" alt="" loading="lazy">
+                                {% endif %}
+                                <span class="co-item-qty">{{ item.quantity }}</span>
+                            </span>
+                            <span class="co-item-name">
+                                <strong title="{{ item.variant.product.name }}">{{ item.variant.product.name }}</strong>
+                                <span>{{ item.variant.label }} × {{ item.quantity }}</span>
+                            </span>
+                            <span class="co-item-price">₹{{ item.line_total|inr }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
 
                 <div class="summary-row">
                     <span>Subtotal</span>
                     <span>₹{{ cart_obj.subtotal|inr }}</span>
                 </div>
+                {% if cart_obj.total_savings %}
+                    <div class="summary-row" style="color:var(--green);">
+                        <span>You save</span>
+                        <span>−₹{{ cart_obj.total_savings|inr }}</span>
+                    </div>
+                {% endif %}
                 <div class="summary-row">
                     <span>Delivery</span>
                     <span>
@@ -147,12 +522,18 @@
                         {% else %}<strong style="color:var(--green);">FREE</strong>{% endif %}
                     </span>
                 </div>
+                {% if cart_obj.amount_for_free_shipping %}
+                    <div class="co-free">
+                        Add ₹{{ cart_obj.amount_for_free_shipping|inr }} more for <strong>free delivery</strong>.
+                    </div>
+                {% endif %}
                 <div class="summary-row total">
                     <span>To pay</span>
                     <span>₹{{ cart_obj.total|inr }}</span>
                 </div>
 
-                <button type="submit" class="btn btn-block" style="margin-top:1rem;">Place Order</button>
+                <button type="submit" class="btn btn-block co-place" style="margin-top:1rem;">Place Order · ₹{{ cart_obj.total|inr }}</button>
+                <div class="co-secure">🔒 Your details are only used for this delivery</div>
 
                 <p class="summary-note">
                     By placing this order you agree to be contacted on the mobile number above
@@ -164,5 +545,41 @@
             </aside>
         </div>
     </form>
+
+    <div class="co-bar-spacer" aria-hidden="true"></div>
 </div>
+
+<!-- Mobile: total + Place Order stay on screen -->
+<div class="co-bar">
+    <div class="co-bar-total">
+        <span>To pay</span>
+        <strong>₹{{ cart_obj.total|inr }}</strong>
+    </div>
+    <button type="submit" form="checkout-form" class="btn">Place Order →</button>
+</div>
+
+<script>
+    // Don't let a double tap place the order twice
+    (function () {
+        var form = document.getElementById('checkout-form');
+        if (!form) return;
+        form.addEventListener('submit', function () {
+            var buttons = document.querySelectorAll('button[type="submit"]');
+            setTimeout(function () {
+                Array.prototype.forEach.call(buttons, function (b) {
+                    b.disabled = true;
+                    b.dataset.label = b.dataset.label || b.textContent;
+                    b.textContent = 'Placing order…';
+                });
+            }, 0);
+        });
+        // Coming back with the browser's Back button restores a usable form
+        window.addEventListener('pageshow', function () {
+            Array.prototype.forEach.call(document.querySelectorAll('button[type="submit"]'), function (b) {
+                b.disabled = false;
+                if (b.dataset.label) b.textContent = b.dataset.label;
+            });
+        });
+    })();
+</script>
 {% endblock %}

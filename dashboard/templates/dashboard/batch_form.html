@@ -1,0 +1,36 @@
+{% extends 'dashboard/base.html' %}
+
+{% block title %}Create Batch - Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Create Batch</h1>
+        <p class="small-muted">Tick the paid orders to pack together. Manual batches stay open until you close them.</p>
+    </div>
+    <a href="{% url 'dashboard:batches_list' %}" class="btn btn-secondary">Back to batches</a>
+</div>
+
+{% if orders %}
+    <form method="post">
+        {% csrf_token %}
+        <div class="panel" style="margin-bottom: 1.5rem;">
+            <div class="form-group">
+                <label for="note">Note (optional)</label>
+                <input type="text" id="note" name="note" maxlength="200" placeholder="e.g. Chennai delivery run">
+            </div>
+        </div>
+
+        {% include 'dashboard/batch_order_picker.html' %}
+
+        <div class="form-buttons" style="margin-top: 1.5rem;">
+            <button type="submit" class="btn">Create Batch</button>
+        </div>
+    </form>
+{% else %}
+    <div class="empty-state">
+        <p style="font-size: 1.2rem; margin-bottom: 0.5rem;">No paid orders waiting</p>
+        <p>Every paid order is already in a batch.</p>
+    </div>
+{% endif %}
+{% endblock %}

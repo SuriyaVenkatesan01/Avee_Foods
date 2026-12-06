@@ -3,91 +3,275 @@
 {% block title %}Orders - Dashboard{% endblock %}
 
 {% block content %}
+<style>
+    /* ---- summary tiles ---- */
+    .order-tiles {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+    .order-tile {
+        display: flex;
+        align-items: center;
+        gap: 0.9rem;
+        min-width: 0;
+        background: #fff;
+        border-radius: 10px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+        padding: 1rem 1.1rem;
+        color: var(--dark);
+        text-decoration: none;
+        border: 2px solid transparent;
+        transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+    }
+    .order-tile:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0,0,0,0.1); }
+    .order-tile.is-active { border-color: var(--accent); }
+    .tile-icon {
+        flex: 0 0 auto;
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+    }
+    .tile-icon svg {
+        width: 22px; height: 22px; fill: none; stroke: currentColor;
+        stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+    }
+    .tile-all .tile-icon { background: #e3ece5; color: var(--dark); }
+    .tile-open .tile-icon { background: #fdf1d6; color: var(--accent-text); }
+    .tile-verify .tile-icon { background: #f8e1de; color: var(--danger-dark); }
+    .tile-done .tile-icon { background: #e3f1e4; color: var(--green-dark); }
+    .tile-number { font-size: 1.6rem; font-weight: bold; line-height: 1.1; }
+    .tile-label { font-size: 0.85rem; color: var(--muted); }
+
+    /* ---- filters ---- */
+    /* One row on desktop: search, product, status, payment, date range, buttons */
+    .order-filters {
+        display: grid;
+        grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.7fr) auto;
+        gap: 0.9rem 0.75rem;
+        align-items: end;
+    }
+    .order-filters > div { min-width: 0; }
+
+    .order-filters label {
+        font-size: 0.75rem;
+        color: var(--muted);
+        margin-bottom: 0.35rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+    .order-filters input,
+    .order-filters select { padding: 0.65rem 0.75rem; }
+    .order-filters .filter-actions { display: flex; gap: 0.5rem; }
+    .order-filters .filter-actions .btn { padding-top: 0.7rem; padding-bottom: 0.7rem; }
+
+    /* ---- order table ---- */
+    .orders-meta { margin: 0 0 0.75rem; }
+    .orders-table td { vertical-align: top; }
+    .orders-table .uqid { font-family: Consolas, monospace; font-weight: 700; color: var(--dark); text-decoration: none; letter-spacing: 0.03em; }
+    .orders-table .uqid:hover { text-decoration: underline; }
+    .orders-table .nowrap { white-space: nowrap; }
+    .oc-items { list-style: none; margin: 0; padding: 0; }
+    .oc-items li { font-size: 0.85rem; padding: 0.05rem 0; }
+    .oc-items li.is-match { font-weight: 700; color: var(--dark); }
+    .oc-items li.is-match::before { content: '● '; color: var(--accent); }
+    .oc-qty { color: var(--muted); }
+    .orders-table tr.st-cancelled td { opacity: 0.7; }
+
+    .pill-info { background: #e3ecf2; color: #2c5d73; }
+    .pill-muted { background: #ecf0f1; color: var(--muted); }
+
+    .pager {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 0.75rem;
+        margin-top: 1.5rem;
+        flex-wrap: wrap;
+    }
+
+    @media (max-width: 1300px) {
+        .order-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .order-filters .filter-search { grid-column: span 2; }
+    }
+    @media (max-width: 900px) {
+        .order-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+        .order-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+        .order-filters .filter-actions,
+        .order-filters .filter-search,
+        .order-filters .filter-dates { grid-column: 1 / -1; }
+        .order-filters .filter-actions .btn { flex: 1 1 0; }
+        .orders-table .nowrap { white-space: normal; }
+        .tile-icon { width: 36px; height: 36px; }
+        .tile-number { font-size: 1.3rem; }
+    }
+</style>
+
 <div class="page-header">
-    <h1 class="page-title">🧾 Orders</h1>
+    <div>
+        <h1 class="page-title">Orders</h1>
+        <p class="small-muted">Track, verify and manage every customer order.</p>
+    </div>
+    <a href="{% url 'dashboard:batches_list' %}" class="btn btn-secondary">View Batches</a>
+</div>
+
+<div class="order-tiles">
+    <a href="{% url 'dashboard:orders_list' %}" class="order-tile tile-all {% if not is_filtered %}is-active{% endif %}">
+        <span class="tile-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/></svg></span>
+        <span><span class="tile-number">{{ stats.total }}</span><br><span class="tile-label">All orders</span></span>
+    </a>
+    <a href="?status=open" class="order-tile tile-open {% if selected_status == 'open' %}is-active{% endif %}">
+        <span class="tile-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>
+        <span><span class="tile-number">{{ stats.open }}</span><br><span class="tile-label">Open orders</span></span>
+    </a>
+    <a href="?payment=awaiting_verification" class="order-tile tile-verify {% if selected_payment == 'awaiting_verification' %}is-active{% endif %}">
+        <span class="tile-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>
+        <span><span class="tile-number">{{ stats.verify }}</span><br><span class="tile-label">To verify</span></span>
+    </a>
+    <a href="?status=delivered" class="order-tile tile-done {% if selected_status == 'delivered' %}is-active{% endif %}">
+        <span class="tile-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="m9 14 2 2 4-4"/></svg></span>
+        <span><span class="tile-number">{{ stats.delivered }}</span><br><span class="tile-label">Delivered</span></span>
+    </a>
 </div>
 
 <div class="panel" style="margin-bottom: 1.5rem;">
-    <form method="get" style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
-        <input type="search" name="q" value="{{ query }}"
-               placeholder="Order no., name, phone, PIN, tracking…"
-               style="flex: 1 1 240px;" aria-label="Search orders">
+    <form method="get" class="order-filters">
+        <div class="filter-search">
+            <label for="f-q">Search</label>
+            <input type="search" id="f-q" name="q" value="{{ query }}"
+                   placeholder="UQID, Order ID, name, phone, PIN, tracking…">
+        </div>
 
-        <select name="status" style="flex: 1 1 180px;" aria-label="Filter by order status">
-            <option value="">All statuses</option>
-            <option value="open" {% if selected_status == 'open' %}selected{% endif %}>Open (not delivered)</option>
-            {% for value, label in status_choices %}
-                <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-        </select>
+        <div>
+            <label for="f-product">Product</label>
+            <select id="f-product" name="product">
+                <option value="">All products</option>
+                {% regroup products by category as product_groups %}
+                {% for group in product_groups %}
+                    <optgroup label="{{ group.grouper|default:'Other' }}">
+                        {% for p in group.list %}
+                            <option value="{{ p.pk }}" {% if selected_product == p.pk %}selected{% endif %}>{{ p.name }}</option>
+                        {% endfor %}
+                    </optgroup>
+                {% endfor %}
+            </select>
+        </div>
 
-        <select name="payment" style="flex: 1 1 180px;" aria-label="Filter by payment status">
-            <option value="">All payments</option>
-            {% for value, label in payment_choices %}
-                <option value="{{ value }}" {% if selected_payment == value %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-        </select>
+        <div>
+            <label for="f-status">Order status</label>
+            <select id="f-status" name="status">
+                <option value="">All statuses</option>
+                <option value="open" {% if selected_status == 'open' %}selected{% endif %}>Open (not delivered)</option>
+                {% for value, label in status_choices %}
+                    <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
 
-        <button type="submit" class="btn btn-small">Filter</button>
-        {% if query or selected_status or selected_payment %}
-            <a href="{% url 'dashboard:orders_list' %}" class="btn btn-secondary btn-small">Clear</a>
-        {% endif %}
+        <div>
+            <label for="f-payment">Payment</label>
+            <select id="f-payment" name="payment">
+                <option value="">All payments</option>
+                {% for value, label in payment_choices %}
+                    <option value="{{ value }}" {% if selected_payment == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="filter-dates">
+            <label for="f-dates">Date range</label>
+            <div class="date-field">
+                <input type="text" id="f-dates" placeholder="Pick date or range…" autocomplete="off">
+                <svg class="date-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+            </div>
+            {# The picker fills these; the view reads ?from= & ?to= as before #}
+            <input type="hidden" name="from" id="f-from" value="{{ date_from|date:'Y-m-d' }}">
+            <input type="hidden" name="to" id="f-to" value="{{ date_to|date:'Y-m-d' }}">
+        </div>
+
+        <div class="filter-actions">
+            <button type="submit" class="btn">Apply</button>
+            {% if is_filtered %}
+                <a href="{% url 'dashboard:orders_list' %}" class="btn btn-secondary">Clear</a>
+            {% endif %}
+        </div>
     </form>
 </div>
 
 {% if orders %}
+    <p class="orders-meta small-muted">
+        Showing {{ page.start_index }}–{{ page.end_index }} of {{ page.paginator.count }} order{{ page.paginator.count|pluralize }}{% if is_filtered %} · filtered{% endif %}
+    </p>
+
     <div class="table-container">
-        <table>
+        <table class="orders-table">
             <thead>
                 <tr>
-                    <th>Order</th>
+                    <th>#</th>
+                    <th>UQID</th>
+                    <th>Order ID</th>
+                    <th>Placed</th>
                     <th>Customer</th>
                     <th>Deliver to</th>
                     <th>Items</th>
+                    <th>QTY</th>
                     <th>Total</th>
-                    <th>Payment</th>
                     <th>Status</th>
+                    <th>Payment</th>
+                    <th>Batch</th>
                     <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
                 {% for order in orders %}
-                    <tr>
-                        <td data-label="Order">
-                            <strong>{{ order.order_number }}</strong><br>
-                            <span style="font-size: 0.85rem; color: #7f8c8d;">{{ order.placed_at|date:"d M Y, g:i a" }}</span>
-                        </td>
-                        <td data-label="Customer">
-                            {{ order.full_name }}<br>
-                            <a href="tel:{{ order.phone }}" style="font-size: 0.85rem;">{{ order.phone }}</a>
-                        </td>
-                        <td data-label="Deliver to">
-                            {{ order.city }}<br>
-                            <span style="font-size: 0.85rem; color: #7f8c8d;">{{ order.state }} - {{ order.pincode }}</span>
-                        </td>
+                    <tr class="{% if order.is_cancelled %}st-cancelled{% endif %}">
+                        <td data-label="#">{{ page.start_index|add:forloop.counter0 }}</td>
+                        <td data-label="UQID"><a href="{% url 'dashboard:order_detail' order.order_number %}" class="uqid">{{ order.order_number }}</a></td>
+                        <td data-label="Order ID"><span class="code">{{ order.batch_order_id|default:"—" }}</span></td>
+                        <td data-label="Placed" class="nowrap">{{ order.placed_at|date:"d M Y" }}<br><span class="small-muted">{{ order.placed_at|date:"g:i A" }}</span></td>
+                        <td data-label="Customer">{{ order.full_name }}<br>
+                            <a href="tel:{{ order.phone }}" style="font-size: 0.85rem;">{{ order.phone }}</a></td>
+                        <td data-label="Deliver to">{{ order.city|title }}<br><span class="small-muted">{{ order.pincode }}</span></td>
                         <td data-label="Items">
-                            {% for item in order.items.all %}
-                                <div style="font-size: 0.85rem;">{{ item.product_name }} · {{ item.variant_label }} × {{ item.quantity }}</div>
-                            {% endfor %}
+                            <ul class="oc-items">
+                                {% for item in order.items.all %}
+                                    <li {% if selected_product and item.product_id == selected_product %}class="is-match"{% endif %}>
+                                        {{ item.product_name }} · {{ item.variant_label }} <span class="oc-qty">× {{ item.quantity }}</span>
+                                    </li>
+                                {% endfor %}
+                            </ul>
                         </td>
-                        <td data-label="Total"><strong>₹{{ order.total }}</strong></td>
+                        <td data-label="QTY"><strong>{{ order.total_quantity }}</strong></td>
+                        <td data-label="Total" class="nowrap"><strong>₹{{ order.total }}</strong><br>
+                            <span class="small-muted">{% if order.payment_method == 'cod' %}COD{% else %}UPI{% endif %}</span></td>
+                        <td data-label="Status"><span class="stage-pill stage-{{ order.status }}">{{ order.get_status_display }}</span></td>
                         <td data-label="Payment">
-                            {{ order.get_payment_method_display }}<br>
                             {% if order.payment_status == 'paid' %}
-                                <span style="background:#d4edda; color:#155724; padding:0.15rem 0.6rem; border-radius:4px; font-size:0.8rem;">Paid</span>
+                                <span class="pill pill-success">Paid</span>
                             {% elif order.payment_status == 'awaiting_verification' %}
-                                <span style="background:#fff3cd; color:#856404; padding:0.15rem 0.6rem; border-radius:4px; font-size:0.8rem;">Verify</span>
+                                <span class="pill pill-gold">Verify</span>
                             {% elif order.payment_status == 'failed' %}
-                                <span style="background:#f8d7da; color:#721c24; padding:0.15rem 0.6rem; border-radius:4px; font-size:0.8rem;">Failed</span>
+                                <span class="pill pill-danger">Failed</span>
+                            {% elif order.payment_status == 'refunded' %}
+                                <span class="pill pill-info">Refunded</span>
                             {% else %}
-                                <span style="background:#ecf0f1; color:#7f8c8d; padding:0.15rem 0.6rem; border-radius:4px; font-size:0.8rem;">Pending</span>
+                                <span class="pill pill-muted">Pending</span>
                             {% endif %}
                         </td>
-                        <td data-label="Status">{{ order.status_icon }} {{ order.get_status_display }}</td>
+                        <td data-label="Batch">
+                            {% if order.batch %}
+                                <a href="{% url 'dashboard:batch_detail' order.batch.batch_number %}" class="pill pill-gold" style="text-decoration: none;">{{ order.batch.name }}</a>
+                            {% else %}<span class="small-muted">—</span>{% endif %}
+                        </td>
                         <td data-label="Actions">
                             <div class="action-buttons">
-                                <a href="{% url 'dashboard:order_detail' order.order_number %}" class="btn btn-secondary btn-small">Manage</a>
-                                <a href="{% url 'dashboard:order_invoice' order.order_number %}" class="btn btn-small" target="_blank">Invoice</a>
+                                <a href="{% url 'dashboard:order_detail' order.order_number %}" class="btn btn-small">Manage</a>
+                                <a href="{% url 'dashboard:order_invoice' order.order_number %}" class="btn btn-secondary btn-small" target="_blank" rel="noopener">Invoice</a>
                             </div>
                         </td>
                     </tr>
@@ -95,10 +279,24 @@
             </tbody>
         </table>
     </div>
+
+    {% if page.has_other_pages %}
+        <nav class="pager" aria-label="Order pages">
+            {% if page.has_previous %}
+                <a href="?{% if filter_query %}{{ filter_query }}&{% endif %}page={{ page.previous_page_number }}" class="btn btn-secondary btn-small">&larr; Previous</a>
+            {% endif %}
+            <span class="small-muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+            {% if page.has_next %}
+                <a href="?{% if filter_query %}{{ filter_query }}&{% endif %}page={{ page.next_page_number }}" class="btn btn-secondary btn-small">Next &rarr;</a>
+            {% endif %}
+        </nav>
+    {% endif %}
 {% else %}
     <div class="empty-state">
-        <p style="font-size: 1.2rem; margin-bottom: 0.5rem;">🧾 No orders match this filter</p>
+        <p style="font-size: 1.2rem; margin-bottom: 0.5rem;">No orders match this filter</p>
         <p>Orders appear here the moment a customer completes checkout.</p>
     </div>
 {% endif %}
+
+{% include 'dashboard/date_range_picker.html' %}
 {% endblock %}
