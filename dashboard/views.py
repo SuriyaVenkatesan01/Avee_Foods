@@ -131,11 +131,6 @@ def forgot_password_view(request):
 
     if request.method == 'POST' and request.POST.get('action') == 'send':
         email = _text(request.POST, 'email').lower()
-        now = int(timezone.now().timestamp())
-        if now - request.session.get('dashboard_password_reset_requested_at', 0) < 60:
-            messages.error(request, 'Please wait a minute before requesting another code.')
-            return render(request, 'dashboard/forgot_password.html', {'step': 'email', 'email': email})
-        request.session['dashboard_password_reset_requested_at'] = now
         request.session.pop(session_key, None)
         # Keep the response generic so this endpoint cannot be used to discover
         # which email addresses have dashboard accounts.
