@@ -9,12 +9,6 @@ import dj_database_url
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-SECRET_KEY = os.environ.get(
-    "DJANGO_SECRET_KEY",
-    "django-insecure-*q=mhbtmxdt34^0pp38w@@fc+y1g_1el1!255!ktl%&e(*lc%$",
-)
-
-
 _ENV_FILE = BASE_DIR / ".env"
 if _ENV_FILE.exists():
     for _line in _ENV_FILE.read_text(encoding="utf-8").splitlines():
@@ -26,6 +20,15 @@ if _ENV_FILE.exists():
 
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "").lower() in ("1", "true", "yes")
+
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "").strip()
+if not SECRET_KEY:
+    if DEBUG:
+        # Convenient local-only key. Production must provide a private key via
+        # the host's environment settings.
+        SECRET_KEY = "django-insecure-local-development-only"
+    else:
+        raise RuntimeError("DJANGO_SECRET_KEY is not set in the environment.")
 
 ALLOWED_HOSTS = [
     ".aveefoods.in",
