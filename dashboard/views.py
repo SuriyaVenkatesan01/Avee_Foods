@@ -1,15 +1,22 @@
 import json
+import hashlib
+import hmac
+import secrets
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.core.mail import send_mail
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, F, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.conf import settings
 from django.utils.dateparse import parse_date
 
 from website.cart import merge_on_login
@@ -115,6 +122,100 @@ def login_view(request):
         messages.error(request, 'Invalid email or password.')
 
     return render(request, 'dashboard/login.html', {'email': email})
+
+
+def forgot_password_view(request):
+    """Email a short-lived OTP and use it to reset a dashboard password."""
+    session_key = 'dashboard_password_reset'
+    reset = request.session.get(session_key, {})
+
+    if request.method == 'POST' and request.POST.get('action') == 'send':
+        email = _text(request.POST, 'email').lower()
+        now = int(timezone.now().timestamp())
+        if now - request.session.get('dashboard_password_reset_requested_at', 0) < 60:
+            messages.error(request, 'Please wait a minute before requesting another code.')
+            return render(request, 'dashboard/forgot_password.html', {'step': 'email', 'email': email})
+        request.session['dashboard_password_reset_requested_at'] = now
+        request.session.pop(session_key, None)
+        # Keep the response generic so this endpoint cannot be used to discover
+        # which email addresses have dashboard accounts.
+        user = User.objects.filter(email__iexact=email, is_active=True).first() if email else None
+        if user and user.email:
+            code = ''.join(secrets.choice('0123456789') for _ in range(6))
+            digest = hashlib.sha256((settings.SECRET_KEY + ':' + code).encode()).hexdigest()
+            expires_at = int(timezone.now().timestamp()) + 10 * 60
+            try:
+                send_mail(
+                    'Avee Foods dashboard password reset code',
+                    f'Your password reset code is {code}. It expires in 10 minutes. '
+                    'If you did not request this, you can ignore this email.',
+                    settings.DEFAULT_FROM_EMAIL,
+                    [user.email],
+                    fail_silently=False,
+                )
+            except Exception:
+                messages.error(request, 'We could not send the email. Please try again later.')
+                return render(request, 'dashboard/forgot_password.html', {'step': 'email', 'email': email})
+            request.session[session_key] = {
+                'user_id': user.pk, 'digest': digest, 'expires_at': expires_at,
+                'attempts': 0,
+            }
+        else:
+            # A dummy reset session keeps the next screen and response similar
+            # for addresses that do not belong to an active dashboard account.
+            request.session[session_key] = {'expires_at': 0, 'attempts': 0}
+        messages.success(request, 'If an active dashboard account uses that email, a code has been sent.')
+        return redirect('dashboard:forgot_password')
+
+    if request.method == 'POST' and request.POST.get('action') == 'verify':
+        code = _text(request.POST, 'code')
+        new_password = request.POST.get('new_password') or ''
+        confirm_password = request.POST.get('confirm_password') or ''
+        reset = request.session.get(session_key, {})
+        valid = (
+            reset.get('user_id')
+            and int(timezone.now().timestamp()) < reset.get('expires_at', 0)
+            and reset.get('attempts', 0) < 5
+            and hmac.compare_digest(
+                hashlib.sha256((settings.SECRET_KEY + ':' + code).encode()).hexdigest(),
+                reset.get('digest', ''),
+            )
+        )
+        if not valid:
+            reset['attempts'] = reset.get('attempts', 0) + 1
+            request.session[session_key] = reset
+            messages.error(request, 'That code is invalid or expired. Request a new code and try again.')
+            return redirect('dashboard:forgot_password')
+        if new_password != confirm_password:
+            messages.error(request, 'The passwords do not match.')
+        else:
+            user = User.objects.filter(pk=reset['user_id'], is_active=True).first()
+            try:
+                if not user:
+                    raise ValidationError('This account is no longer available.')
+                validate_password(new_password, user)
+            except ValidationError as exc:
+                for error in exc.messages:
+                    messages.error(request, error)
+            else:
+                user.set_password(new_password)
+                user.save(update_fields=['password'])
+                request.session.pop(session_key, None)
+                messages.success(request, 'Your password has been updated. You can now log in.')
+                return redirect('dashboard:login')
+
+    reset = request.session.get(session_key, {})
+    is_reset_step = bool(reset)
+    if is_reset_step and (
+        reset.get('expires_at', 0) <= int(timezone.now().timestamp())
+        or reset.get('attempts', 0) >= 5
+    ):
+        request.session.pop(session_key, None)
+        is_reset_step = False
+    return render(request, 'dashboard/forgot_password.html', {
+        'step': 'reset' if is_reset_step else 'email',
+        'email': request.POST.get('email', ''),
+    })
 
 
 def logout_view(request):
