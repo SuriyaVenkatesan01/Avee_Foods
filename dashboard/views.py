@@ -1,3 +1,4 @@
+import logging
 import json
 import hashlib
 import hmac
@@ -28,6 +29,7 @@ from website.utils import restore_stock, send_order_confirmation
 
 LOGIN_URL = 'dashboard:login'
 OTP_VALIDITY_SECONDS = 60
+logger = logging.getLogger(__name__)
 
 
 # ============= SMALL PARSING HELPERS =============
@@ -922,6 +924,12 @@ def _save_banner(request, banner=None):
                     f'{", ".join(allowed)}.'
                 )
 
+        if upload and getattr(settings, '_SERVERLESS', False) and not settings.USE_CLOUDINARY:
+            errors['file'] = (
+                'File uploads are not configured on this server. Configure CLOUDINARY_URL '
+                'for persistent media storage, then try again.'
+            )
+
         if data['duration_seconds'] < 1:
             data['duration_seconds'] = 5
 
@@ -940,10 +948,17 @@ def _save_banner(request, banner=None):
             target.is_active = data['is_active']
             if upload:
                 target.file = upload
-            target.save()
-
-            messages.success(request, 'Home banner saved.')
-            return None, redirect('dashboard:banners_list')
+            try:
+                target.save()
+            except Exception:
+                logger.exception('Could not save dashboard home banner upload')
+                errors['file'] = (
+                    'The server could not save this file. Check the media storage '
+                    'configuration and try again.'
+                )
+            else:
+                messages.success(request, 'Home banner saved.')
+                return None, redirect('dashboard:banners_list')
 
         messages.error(request, 'Please fix the errors below.')
 
