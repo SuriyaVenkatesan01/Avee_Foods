@@ -1,19 +1,14 @@
-"""Django settings for avee_foods project."""
+"""Django settings for avee_foods project (Vercel + Supabase)."""
 
 from decimal import Decimal
 from pathlib import Path
 import os
-import warnings
 import dj_database_url
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-SECRET_KEY = os.environ.get(
-    "DJANGO_SECRET_KEY",
-    "django-insecure-*q=mhbtmxdt34^0pp38w@@fc+y1g_1el1!255!ktl%&e(*lc%$",
-)
-
+# Local .env loader (only used when running on your own machine)
 
 _ENV_FILE = BASE_DIR / ".env"
 if _ENV_FILE.exists():
@@ -27,10 +22,17 @@ if _ENV_FILE.exists():
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "").lower() in ("1", "true", "yes")
 
+# Set DJANGO_SECRET_KEY in Vercel -> Settings -> Environment Variables
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or (
+    "dev-only-insecure-key" if DEBUG else None
+)
+if not SECRET_KEY:
+    raise RuntimeError("DJANGO_SECRET_KEY is not set in the environment.")
+
+
 ALLOWED_HOSTS = [
     ".aveefoods.in",
     ".vercel.app",
-    ".onrender.com",
     "localhost",
     "127.0.0.1",
 ]
@@ -39,28 +41,18 @@ for _var in (
     "VERCEL_URL",
     "VERCEL_BRANCH_URL",
     "VERCEL_PROJECT_PRODUCTION_URL",
-    "RENDER_EXTERNAL_HOSTNAME",
 ):
     _host = os.environ.get(_var, "").strip()
     _host = _host.split("://", 1)[-1].split("/", 1)[0]
     if _host and _host not in ALLOWED_HOSTS:
         ALLOWED_HOSTS.append(_host)
 
-for _host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(","):
-    _host = _host.strip()
-    if _host and _host not in ALLOWED_HOSTS:
-        ALLOWED_HOSTS.append(_host)
 
-
-CSRF_TRUSTED_ORIGINS = []
-for _h in ALLOWED_HOSTS:
-    if _h in ("localhost", "127.0.0.1"):
-        continue
-    if _h.startswith("."):
-        CSRF_TRUSTED_ORIGINS.append(f"https://*{_h}")
-        CSRF_TRUSTED_ORIGINS.append(f"https://{_h.lstrip('.')}")
-    else:
-        CSRF_TRUSTED_ORIGINS.append(f"https://{_h}")
+CSRF_TRUSTED_ORIGINS = [
+    "https://*.aveefoods.in",
+    "https://aveefoods.in",
+    "https://*.vercel.app",
+]
 
 
 if not DEBUG:
@@ -116,63 +108,51 @@ TEMPLATES = [
 WSGI_APPLICATION = "avee_foods.wsgi.application"
 
 
-# Database
+# Database (Supabase Postgres via the Vercel integration)
 
 _SERVERLESS = bool(os.environ.get("VERCEL"))
 
 _DATABASE_URL = (
-    os.environ.get("DATABASE_URL", "").strip()
-    or os.environ.get("POSTGRES_URL_NON_POOLING", "").strip()
+    os.environ.get("POSTGRES_URL_NON_POOLING", "").strip()
     or os.environ.get("POSTGRES_URL", "").strip()
+    or os.environ.get("DATABASE_URL", "").strip()
 )
 
-_MISSING_DATABASE_URL = (
-    "No database URL found. Set DATABASE_URL (or, on Vercel with the "
-    "Supabase integration, POSTGRES_URL_NON_POOLING) in the host's "
-    "environment settings, for every environment the deploy runs in. For a "
-    "local run, create a .env file containing DJANGO_DEBUG=1 (see "
-    ".env.example)."
-)
-
-if _DATABASE_URL or DEBUG:
+if _DATABASE_URL:
     DATABASES = {
         "default": dj_database_url.parse(
-            _DATABASE_URL or f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+            _DATABASE_URL,
             conn_max_age=0 if _SERVERLESS else 600,
-            ssl_require=_DATABASE_URL.startswith(("postgres://", "postgresql://")),
+            ssl_require=True,
         )
     }
+elif DEBUG:
+    # Local fallback when no database URL is set
+    DATABASES = {
+        "default": dj_database_url.parse(f"sqlite:///{BASE_DIR / 'db.sqlite3'}")
+    }
 else:
-    warnings.warn(_MISSING_DATABASE_URL, RuntimeWarning, stacklevel=1)
-    DATABASES = {"default": {"ENGINE": "django.db.backends.dummy"}}
+    raise RuntimeError(
+        "No database URL found. Connect the Supabase integration to this "
+        "Vercel project (it adds POSTGRES_URL_NON_POOLING) for every environment."
+    )
 
 
 # Password validation
 
 AUTH_PASSWORD_VALIDATORS = [
-    {
-        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
-    },
-    {
-        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
-    },
-    {
-        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
-    },
-    {
-        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
-    },
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
 
 # Internationalization
 
 LANGUAGE_CODE = "en-us"
-
 TIME_ZONE = "UTC"
-
 USE_I18N = True
-
 USE_TZ = True
 
 
@@ -183,30 +163,18 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 
 
-# Media files
+# Media files (Vercel's filesystem is read-only, so Cloudinary is required there)
 
-_CLOUDINARY_URL = os.environ.get("CLOUDINARY_URL", "").strip()
-USE_CLOUDINARY = bool(_CLOUDINARY_URL)
+USE_CLOUDINARY = bool(os.environ.get("CLOUDINARY_URL", "").strip())
 
 if USE_CLOUDINARY:
     INSTALLED_APPS += ["cloudinary", "cloudinary_storage"]
     _MEDIA_BACKEND = "avee_foods.storage.MediaStorage"
 else:
-    if _SERVERLESS:
-        warnings.warn(
-            "CLOUDINARY_URL is not set on a serverless host. The filesystem "
-            "is read-only there, so every dashboard image upload will fail "
-            "with OSError and existing uploads will 404 -- they are not in "
-            "the deployment bundle. Set CLOUDINARY_URL in the host's "
-            "environment settings.",
-            RuntimeWarning,
-            stacklevel=1,
-        )
     _MEDIA_BACKEND = "django.core.files.storage.FileSystemStorage"
 
 MEDIA_URL = "media/"
-MEDIA_ROOT = Path(os.environ.get("DJANGO_MEDIA_ROOT", BASE_DIR / "media"))
-
+MEDIA_ROOT = BASE_DIR / "media"
 
 STORAGES = {
     "default": {"BACKEND": _MEDIA_BACKEND},
@@ -250,7 +218,7 @@ STORE = {
 }
 
 
-# Email (Gmail SMTP; needs an App Password in EMAIL_HOST_PASSWORD)
+# Email (Gmail SMTP; set EMAIL_HOST_PASSWORD = Gmail App Password in Vercel env)
 
 COMPANY_EMAIL = "aveeoils@gmail.com"
 
@@ -264,12 +232,12 @@ if EMAIL_HOST_PASSWORD:
 else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
-EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")
-EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST = "smtp.gmail.com"
+EMAIL_PORT = 587
 EMAIL_USE_TLS = True
 EMAIL_TIMEOUT = 20
 
-DEFAULT_FROM_EMAIL = f'Avee Foods <{EMAIL_HOST_USER}>'
+DEFAULT_FROM_EMAIL = f"Avee Foods <{EMAIL_HOST_USER}>"
 SERVER_EMAIL = EMAIL_HOST_USER
 
 LOGGING = {
@@ -282,6 +250,3 @@ LOGGING = {
 ORDER_OTP_LENGTH = 6
 ORDER_OTP_TTL_SECONDS = 10 * 60
 ORDER_OTP_MAX_ATTEMPTS = 5
-
-
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'avee_foods.settings')
