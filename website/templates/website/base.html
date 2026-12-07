@@ -160,6 +160,18 @@
             order: 3;
         }
 
+        .create-account-link {
+            color: #fff;
+            font-weight: 700;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+
+        .create-account-link:hover,
+        .create-account-link:focus-visible {
+            color: var(--accent-light);
+        }
+
         /* Cart button lives outside the collapsible menu so it is always
            one tap away, even with the mobile menu closed */
         .cart-link {
@@ -3027,6 +3039,10 @@
 
         /* ============ MOBILE: LEFT SLIDE-IN DRAWER ============ */
         @media (max-width: 768px) {
+            .create-account-link {
+                display: none;
+            }
+
             .nav-toggle {
                 display: flex;
             }
@@ -3474,6 +3490,9 @@
             </a>
 
             <div class="nav-actions">
+                {% if not user.is_authenticated %}
+                    <a class="create-account-link" href="{% url 'website:register' %}">Create account</a>
+                {% endif %}
                 {# aria-label carries the name on mobile, where .cart-text is hidden #}
                 <a class="cart-link" href="{% url 'website:cart_detail' %}" aria-label="Cart">
                     <img class="cart-icon" src="{% static 'img/icon/cart.png' %}" alt=""
@@ -3606,6 +3625,11 @@
                         {% if user.is_authenticated %}My orders{% else %}My account{% endif %}
                     </a>
                 </li>
+                {% if not user.is_authenticated %}
+                    <li class="drawer-account">
+                        <a href="{% url 'website:register' %}">Create account</a>
+                    </li>
+                {% endif %}
 
                 {# Only the channels filled in under STORE in settings.py render #}
                 <li class="drawer-foot">

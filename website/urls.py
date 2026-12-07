@@ -18,6 +18,7 @@ urlpatterns = [
     path('combos/<int:pk>/add/', views.combo_add_to_cart, name='combo_add_to_cart'),
     path('gallery/', views.gallery, name='gallery'),
     path('about/', views.about, name='about'),
+    path('register/', views.register, name='register'),
 
     # Cart
     path('cart/', views.cart_detail, name='cart_detail'),

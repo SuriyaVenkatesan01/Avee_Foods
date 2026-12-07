@@ -27,6 +27,7 @@ from website.models import (
 from website.utils import restore_stock, send_order_confirmation
 
 LOGIN_URL = 'dashboard:login'
+OTP_VALIDITY_SECONDS = 60
 
 
 # ============= SMALL PARSING HELPERS =============
@@ -138,11 +139,11 @@ def forgot_password_view(request):
         if user and user.email:
             code = ''.join(secrets.choice('0123456789') for _ in range(6))
             digest = hashlib.sha256((settings.SECRET_KEY + ':' + code).encode()).hexdigest()
-            expires_at = int(timezone.now().timestamp()) + 10 * 60
+            expires_at = int(timezone.now().timestamp()) + OTP_VALIDITY_SECONDS
             try:
                 send_mail(
                     'Avee Foods dashboard password reset code',
-                    f'Your password reset code is {code}. It expires in 10 minutes. '
+                    f'Your password reset code is {code}. It expires in 1 minute. '
                     'If you did not request this, you can ignore this email.',
                     settings.DEFAULT_FROM_EMAIL,
                     [user.email],

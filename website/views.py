@@ -4,8 +4,12 @@ import string
 from datetime import datetime, timedelta
 
 from django.conf import settings
+from django.contrib.auth import get_user_model, login
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.hashers import make_password
+from django.core.mail import send_mail
+from django.db import IntegrityError
 from django.db import transaction
 from django.db.models import Count, Min, Prefetch, Q
 from django.http import HttpResponse, JsonResponse
@@ -15,8 +19,9 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from . import cart as cart_service
+from .forms import CustomerRegistrationForm
 from .models import (
-    CartItem, Category, Combo, FoodProduct, GalleryImage, HomeBanner, Order,
+    CartItem, Category, Combo, CustomerProfile, FoodProduct, GalleryImage, HomeBanner, Order,
     Payment, ProcessStage, ProductVariant, SubCategory,
 )
 from .utils import (
@@ -817,3 +822,110 @@ def cancel_order(request, order_number):
 def my_orders(request):
     orders = Order.objects.filter(user=request.user).prefetch_related('items')
     return render(request, 'website/my_orders.html', {'orders': orders})
+
+
+REGISTRATION_SESSION_KEY = 'customer_registration_pending'
+
+
+def register(request):
+    if request.user.is_authenticated:
+        return redirect('website:home')
+
+    form = CustomerRegistrationForm()
+    pending = request.session.get(REGISTRATION_SESSION_KEY)
+    if pending and timezone.now() >= datetime.fromisoformat(pending['expires']):
+        request.session.pop(REGISTRATION_SESSION_KEY, None)
+        pending = None
+        messages.error(request, 'That verification code expired. Please register again.')
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        if action == 'restart':
+            request.session.pop(REGISTRATION_SESSION_KEY, None)
+            return redirect('website:register')
+
+        if action == 'send' and not pending:
+            form = CustomerRegistrationForm(request.POST)
+            if form.is_valid():
+                code = generate_otp()
+                try:
+                    sent = send_mail(
+                        'Verify your Avee Foods account',
+                        f'Your Avee Foods verification code is {code}. '
+                        f'It expires in {settings.ORDER_OTP_TTL_SECONDS // 60} minutes. '
+                        'If you did not request this, you can ignore this email.',
+                        settings.DEFAULT_FROM_EMAIL,
+                        [form.cleaned_data['email']],
+                        fail_silently=False,
+                    )
+                except Exception:
+                    sent = 0
+
+                if sent:
+                    request.session[REGISTRATION_SESSION_KEY] = {
+                        'name': form.cleaned_data['name'],
+                        'email': form.cleaned_data['email'],
+                        'phone': form.cleaned_data['mobile'],
+                        'password_hash': make_password(form.cleaned_data['password']),
+                        'hash': hash_otp(code),
+                        'expires': (timezone.now() + timedelta(
+                            seconds=settings.ORDER_OTP_TTL_SECONDS)).isoformat(),
+                        'attempts': 0,
+                    }
+                    messages.success(request, 'We sent a verification code to your email.')
+                    return redirect('website:register')
+                form.add_error(None, 'We could not send the verification email. Please try again later.')
+        elif action == 'verify' and pending:
+            if timezone.now() >= datetime.fromisoformat(pending['expires']):
+                request.session.pop(REGISTRATION_SESSION_KEY, None)
+                messages.error(request, 'That verification code expired. Please register again.')
+                return redirect('website:register')
+
+            code = re.sub(r'\D', '', request.POST.get('code') or '')
+            if code and hash_otp(code) == pending['hash']:
+                user_model = get_user_model()
+                email = pending['email']
+                phone = pending['phone']
+                if (user_model.objects.filter(email__iexact=email).exists()
+                        or user_model.objects.filter(username__iexact=email).exists()
+                        or CustomerProfile.objects.filter(phone=phone).exists()):
+                    request.session.pop(REGISTRATION_SESSION_KEY, None)
+                    messages.error(request, 'That email or mobile number is already registered.')
+                    return redirect('website:register')
+
+                try:
+                    with transaction.atomic():
+                        user = user_model(
+                            username=email,
+                            email=email,
+                            first_name=pending['name'],
+                        )
+                        user.password = pending['password_hash']
+                        user.save()
+                        CustomerProfile.objects.create(user=user, phone=phone)
+                except IntegrityError:
+                    request.session.pop(REGISTRATION_SESSION_KEY, None)
+                    messages.error(request, 'That email or mobile number is already registered.')
+                    return redirect('website:register')
+
+                request.session.pop(REGISTRATION_SESSION_KEY, None)
+                login(request, user)
+                messages.success(request, 'Your account is ready.')
+                return redirect('website:home')
+
+            pending['attempts'] += 1
+            if pending['attempts'] >= settings.ORDER_OTP_MAX_ATTEMPTS:
+                request.session.pop(REGISTRATION_SESSION_KEY, None)
+                messages.error(request, 'Too many incorrect codes. Please register again.')
+                return redirect('website:register')
+            request.session[REGISTRATION_SESSION_KEY] = pending
+            messages.error(request, 'That verification code is incorrect. Please try again.')
+            return redirect('website:register')
+
+    pending = request.session.get(REGISTRATION_SESSION_KEY)
+    return render(request, 'website/register.html', {
+        'form': form,
+        'step': 'verify' if pending else 'register',
+        'masked_email': mask_email(pending['email']) if pending else '',
+        'otp_minutes': settings.ORDER_OTP_TTL_SECONDS // 60,
+    })

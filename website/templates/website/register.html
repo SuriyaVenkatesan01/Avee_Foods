@@ -1,0 +1,200 @@
+{% extends 'website/base.html' %}
+
+{% block title %}Create an account - Avee Foods{% endblock %}
+{% block meta_robots %}noindex, nofollow{% endblock %}
+
+{% block head_extra %}
+<style>
+    .account-register {
+        width: min(100% - 2rem, 680px);
+        margin: clamp(2rem, 6vw, 4rem) auto;
+    }
+
+    .register-panel {
+        padding: clamp(1.25rem, 4vw, 2.25rem);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: #fff;
+        box-shadow: 0 8px 28px rgba(27, 44, 31, 0.08);
+    }
+
+    .register-kicker {
+        margin: 0 0 .4rem;
+        color: var(--green, #2f6b3a);
+        font-size: .82rem;
+        font-weight: 700;
+        text-transform: uppercase;
+    }
+
+    .register-panel h1 {
+        margin: 0;
+        color: var(--dark);
+        font-size: clamp(1.6rem, 4vw, 2.1rem);
+    }
+
+    .register-intro {
+        margin: .65rem 0 1.5rem;
+        color: var(--muted);
+        line-height: 1.55;
+    }
+
+    .register-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+    }
+
+    .register-field {
+        min-width: 0;
+    }
+
+    .register-field label {
+        display: block;
+        margin-bottom: .4rem;
+        color: var(--dark);
+        font-weight: 650;
+    }
+
+    .register-field input {
+        width: 100%;
+        min-height: 46px;
+        padding: .65rem .75rem;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: #fff;
+        color: var(--ink);
+        font: inherit;
+    }
+
+    .register-field input:focus {
+        outline: 3px solid rgba(47, 107, 58, .18);
+        border-color: var(--green, #2f6b3a);
+    }
+
+    .register-field input[aria-invalid="true"] {
+        border-color: var(--danger, #a32222);
+    }
+
+    .field-error,
+    .form-error {
+        margin: .35rem 0 0;
+        color: var(--danger, #a32222);
+        font-size: .9rem;
+    }
+
+    .register-submit {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-height: 48px;
+        margin-top: 1.35rem;
+        padding: .75rem 1rem;
+        border: 0;
+        border-radius: 6px;
+        background: var(--accent, #e0a106);
+        color: var(--dark, #24301f);
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .register-submit:hover {
+        filter: brightness(.96);
+    }
+
+    .register-secondary {
+        margin: 1rem 0 0;
+        text-align: center;
+    }
+
+    .register-secondary button {
+        padding: .35rem;
+        border: 0;
+        background: transparent;
+        color: var(--green, #2f6b3a);
+        font: inherit;
+        text-decoration: underline;
+        cursor: pointer;
+    }
+
+    .verify-field {
+        max-width: 320px;
+    }
+
+    @media (max-width: 560px) {
+        .account-register {
+            width: min(100% - 1.25rem, 680px);
+            margin: 1.25rem auto 2rem;
+        }
+
+        .register-grid {
+            grid-template-columns: minmax(0, 1fr);
+            gap: .85rem;
+        }
+
+        .register-panel {
+            padding: 1.2rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="account-register" aria-labelledby="register-title">
+    <div class="register-panel">
+        {% if step == 'verify' %}
+            <p class="register-kicker">Email verification</p>
+            <h1 id="register-title">Verify your email</h1>
+            <p class="register-intro">
+                Enter the six-digit code sent to <strong>{{ masked_email }}</strong>.
+                The code expires in {{ otp_minutes }} minutes.
+            </p>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="verify">
+                <div class="register-field verify-field">
+                    <label for="registration-code">Verification code</label>
+                    <input id="registration-code" name="code" type="text" inputmode="numeric"
+                           autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6"
+                           maxlength="6" aria-describedby="code-help" required autofocus>
+                    <p class="register-intro" id="code-help">Use the code from your email.</p>
+                </div>
+                <button class="register-submit" type="submit">Verify and create account</button>
+            </form>
+            <form class="register-secondary" method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="restart">
+                <button type="submit">Start over with different details</button>
+            </form>
+        {% else %}
+            <p class="register-kicker">Avee Foods account</p>
+            <h1 id="register-title">Create your account</h1>
+            <p class="register-intro">
+                Add your details below. We’ll verify your email before creating the account.
+            </p>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="send">
+                {% if form.non_field_errors %}
+                    <div class="form-error" role="alert">
+                        {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+                    </div>
+                {% endif %}
+                <div class="register-grid">
+                    {% for field in form %}
+                        <div class="register-field">
+                            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                            {% for error in field.errors %}
+                                <p class="field-error" role="alert">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    {% endfor %}
+                </div>
+                <button class="register-submit" type="submit">Send verification code</button>
+            </form>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

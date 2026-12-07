@@ -1311,3 +1311,15 @@ class Payment(models.Model):
         order.paid_at = self.verified_at
         order.payment_reference = self.reference or order.payment_reference
         order.save()
+
+
+class CustomerProfile(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='customer_profile',
+    )
+    phone = models.CharField(max_length=10, unique=True, validators=[phone_validator])
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'{self.user.get_full_name() or self.user.get_username()} ({self.phone})'

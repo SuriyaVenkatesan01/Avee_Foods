@@ -55,13 +55,7 @@ urlpatterns = [
 ]
 
 # Serve user uploads (product/gallery images) straight off the local disk.
-#
-# Only correct when the files are actually on this machine. With Cloudinary
-# configured, ImageField.url already points at the CDN, so this route would
-# never be hit -- and pointing it at a MEDIA_ROOT that does not exist invites
-# confusing 404s while masking the real URL. WhiteNoise only handles
-# STATIC_ROOT and django.conf.urls.static.static() is a no-op once DEBUG is
-# off, which is why this is spelled out by hand rather than using either.
+
 if not settings.USE_CLOUDINARY:
     urlpatterns += [
         re_path(
